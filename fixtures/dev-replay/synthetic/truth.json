@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "kind": "synthetic",
+  "siteId": "synthetic-cs",
+  "anchorUtc": "2026-11-22T06:30:00Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": { "start": "2026-11-20", "end": "2026-11-22" },
+  "outsideScopeUrls": ["https://campus.example/engineering/"],
+  "items": [
+    {
+      "title": "实验室安全规定",
+      "url": "https://campus.example/cs/detail/pinned",
+      "publishedAt": "2025-09-01",
+      "publishedEvidence": "列表日期与详情发布时间一致",
+      "pinned": true,
+      "inScope": false,
+      "reason": "超期置顶"
+    },
+    {
+      "title": "本科生奖学金申请",
+      "url": "https://campus.example/cs/detail/scholarship",
+      "publishedAt": "2026-11-22",
+      "publishedEvidence": "详情页 article:published_time 与显式发布时间一致",
+      "listedIn": ["https://campus.example/cs/", "https://campus.example/cs/slow"],
+      "inScope": true,
+      "deadline": "2026-11-24",
+      "attachmentUrls": ["https://campus.example/cs/files/apply.pdf"],
+      "variants": { "updated": { "deadline": "2026-11-28" } }
+    },
+    {
+      "title": "暑期学校预告",
+      "url": "https://campus.example/cs/detail/summer",
+      "publishedAt": "2026-11-20",
+      "publishedEvidence": "分页详情的显式发布时间",
+      "inScope": true
+    },
+    {
+      "title": "算法讲座",
+      "url": "https://campus.example/cs/detail/lecture",
+      "publishedAt": null,
+      "inScope": false,
+      "reason": "只有修改、报名截止和活动日期"
+    }
+  ],
+  "failedChannels": [
+    { "url": "https://campus.example/cs/gateway-timeout", "reason": "http_504" },
+    { "url": "https://campus.example/cs/hang", "reason": "timeout" }
+  ]
+}

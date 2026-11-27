@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "fudan-cs",
+  "anchorUtc": "2026-11-22T10:14:02.110Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": {
+    "start": "2026-11-20",
+    "end": "2026-11-22"
+  },
+  "reviewedPaths": [
+    "/24257/list.htm",
+    "/24257/list2.htm",
+    "/24256/list.htm",
+    "/24256/list2.htm"
+  ],
+  "coverage": "已录制的重要通知、新闻速递及各自次页未见窗口内条目。两栏首页的最新日期分别为 10 月 29 日和 11 月 9 日。",
+  "items": [
+    {
+      "title": "复旦大学计算与智能创新学院新增人工智能英文授课本科学位留学生项目学费收费标准公示",
+      "url": "https://cs.fudan.edu.cn/28/c7/c24257a796871/page.htm",
+      "publishedAt": "2026-10-29",
+      "publishedEvidence": "重要通知列表与详情发布时间一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "复旦大学计算与智能创新学院2027年推免生招生选拔（第三轮）工作通知",
+      "url": "https://cs.fudan.edu.cn/1a/fa/c24257a793338/page.htm",
+      "publishedAt": "2026-10-08",
+      "publishedEvidence": "重要通知列表与详情发布时间一致",
+      "inScope": false,
+      "reason": "早于三日窗口",
+      "attachmentUrls": [
+        "https://cs.fudan.edu.cn/_upload/article/files/f9/55/ccf385894dd7b65c24a26821a3a8/362e0a66-8e4d-4688-84cd-3bbff69389ea.pdf"
+      ]
+    }
+  ],
+  "failedChannels": []
+}

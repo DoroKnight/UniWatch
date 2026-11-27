@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "sjtu-academic",
+  "anchorUtc": "2026-11-22T10:13:59.298Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": {
+    "start": "2026-11-20",
+    "end": "2026-11-22"
+  },
+  "reviewedPaths": [
+    "/xwtg/tztg.htm",
+    "/xwtg/tztg/237.htm"
+  ],
+  "coverage": "已录制通知通告列表及次页未见窗口内条目。首页的新闻中心与其他细分栏目未纳入本次覆盖。",
+  "items": [
+    {
+      "title": "关于2027年学生免费参加国家普通话水平测试的报名通知",
+      "url": "https://jwc.sjtu.edu.cn/content.jsp?urltype=news.NewsContentUrl&wbtreeid=1222&wbnewsid=129741",
+      "publishedAt": "2026-11-16",
+      "publishedEvidence": "通知通告列表日历显示 11 月 16 日，详情需校内 IP。",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "关于上海交通大学2026年AI+课程建设项目申报立项结果的公示",
+      "url": "https://jwc.sjtu.edu.cn/info/1257/129661.htm",
+      "publishedAt": "2026-11-10",
+      "publishedEvidence": "列表与详情显式发布日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "关于上海交通大学第50期PRP项目中期检查的通知",
+      "url": "https://jwc.sjtu.edu.cn/info/1258/129491.htm",
+      "publishedAt": "2026-11-02",
+      "publishedEvidence": "详情显式发布日期。正文检查安排延续到 11 月 24 日以后。",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "关于组织全校教职工人工智能素养提升专题培训暨“AI素养大讲堂”第三讲的通知",
+      "url": "https://jwc.sjtu.edu.cn/info/1257/129431.htm",
+      "publishedAt": "2026-10-29",
+      "publishedEvidence": "详情显式发布日期",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    }
+  ],
+  "failedChannels": [
+    {
+      "url": "https://jwc.sjtu.edu.cn/content.jsp?urltype=news.NewsContentUrl&wbtreeid=1222&wbnewsid=129741",
+      "reason": "详情要求校内 IP，仅保留公开列表证据"
+    }
+  ]
+}

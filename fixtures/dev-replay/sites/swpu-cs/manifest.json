@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "swpu-cs",
+  "entryPath": "/scs/index.jsp",
+  "routes": [
+    {
+      "path": "/scs/index.jsp",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/index.jsp",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html;charset=UTF-8",
+        "content-language": "zh-CN"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/scs/index/tzgg.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/index/tzgg.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"4c99-656a0ac13e6fd-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 06:45:42 GMT"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/scs/xsgz/tzgg.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/xsgz/tzgg.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"4e1f-656a0a1da9331-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 06:42:50 GMT"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/scs/index/tzgg/7.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/index/tzgg/7.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"4dfb-656a1fe0e0b04-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 08:20:12 GMT"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/scs/info/1055/12682.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/12682.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"6ffe-656a0928bffa2-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 06:38:33 GMT"
+      },
+      "body": "bodies/04.html"
+    },
+    {
+      "path": "/scs/info/1055/13062.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/13062.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"5b83-656a278b39ede-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 08:54:29 GMT"
+      },
+      "body": "bodies/05.html"
+    },
+    {
+      "path": "/scs/info/1055/12982.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/12982.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"5934-656a175c2964a-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 07:42:05 GMT"
+      },
+      "body": "bodies/06.html"
+    },
+    {
+      "path": "/scs/info/1055/12932.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/12932.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"6403-656a0e413f1fa-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 07:01:21 GMT"
+      },
+      "body": "bodies/07.html"
+    },
+    {
+      "path": "/scs/info/1055/12442.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/12442.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"540e-656a203a595ca-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 08:21:46 GMT"
+      },
+      "body": "bodies/08.html"
+    },
+    {
+      "path": "/scs/info/1055/12302.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/12302.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"5a85-656a1fc6881de-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 08:19:44 GMT"
+      },
+      "body": "bodies/09.html"
+    },
+    {
+      "path": "/scs/info/1055/12762.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/12762.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"c75f-656a802cb4bab-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 15:31:01 GMT"
+      },
+      "body": "bodies/10.html"
+    },
+    {
+      "path": "/scs/info/1055/12702.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/12702.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"ed6b-656a109dc15fb-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 07:11:55 GMT"
+      },
+      "body": "bodies/11.html"
+    },
+    {
+      "path": "/scs/info/1055/11642.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/11642.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"464a-656a1337b35f5-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 07:23:33 GMT"
+      },
+      "body": "bodies/12.html"
+    },
+    {
+      "path": "/scs/info/1055/11452.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/scs/info/1055/11452.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"4986-656a23cf14a5f-gzip\"",
+        "last-modified": "Wed, 15 Jul 2026 08:37:47 GMT"
+      },
+      "body": "bodies/13.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:28:50.757Z",
+  "school": "西南石油大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "vsb",
+  "robotsReviewed": "2026-11-22"
+}

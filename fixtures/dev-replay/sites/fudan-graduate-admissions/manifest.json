@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "fudan-graduate-admissions",
+  "entryPath": "/",
+  "routes": [
+    {
+      "path": "/",
+      "sourceUrl": "https://gsao.fudan.edu.cn/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/15157/list.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/15157/list.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/15157/list2.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/15157/list2.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/26/84/c15157a796292/page.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/26/84/c15157a796292/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/21/17/c15157a794903/page.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/21/17/c15157a794903/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/04.html"
+    },
+    {
+      "path": "/1b/b8/c15157a793528/page.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/1b/b8/c15157a793528/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/05.html"
+    },
+    {
+      "path": "/1b/b7/c15157a793527/page.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/1b/b7/c15157a793527/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/06.html"
+    },
+    {
+      "path": "/ed/ee/c15157a781806/page.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/ed/ee/c15157a781806/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/07.html"
+    },
+    {
+      "path": "/ca/2e/c15157a772654/page.htm",
+      "sourceUrl": "https://gsao.fudan.edu.cn/ca/2e/c15157a772654/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/08.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:28:46.340Z",
+  "school": "复旦大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "webplus",
+  "robotsReviewed": "2026-11-22"
+}

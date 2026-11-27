@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "sjtu-portal",
+  "entryPath": "/",
+  "routes": [
+    {
+      "path": "/",
+      "sourceUrl": "https://www.sjtu.edu.cn/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "etag": "W/\"6b012ca7-13da4\"",
+        "last-modified": "Sat, 21 Nov 2026 05:31:19 GMT"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/tg/index.html",
+      "sourceUrl": "https://www.sjtu.edu.cn/tg/index.html",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "etag": "W/\"6aff9c19-24b7\"",
+        "last-modified": "Fri, 20 Nov 2026 01:02:17 GMT"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/tg/index_3.html",
+      "sourceUrl": "https://www.sjtu.edu.cn/tg/index_3.html",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "etag": "W/\"6aff9c19-24bd\"",
+        "last-modified": "Fri, 20 Nov 2026 01:02:17 GMT"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/tg/20261120/227769.html",
+      "sourceUrl": "https://www.sjtu.edu.cn/tg/20261120/227769.html",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "etag": "W/\"6aff9c72-3cc7\"",
+        "last-modified": "Fri, 20 Nov 2026 01:03:46 GMT"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/tg/20261120/227768.html",
+      "sourceUrl": "https://www.sjtu.edu.cn/tg/20261120/227768.html",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "etag": "W/\"6aff9c72-4b03\"",
+        "last-modified": "Fri, 20 Nov 2026 01:03:46 GMT"
+      },
+      "body": "bodies/04.html"
+    },
+    {
+      "path": "/tg/20261116/227650.html",
+      "sourceUrl": "https://www.sjtu.edu.cn/tg/20261116/227650.html",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html; charset=utf-8",
+        "etag": "W/\"6aff9c72-4cae\"",
+        "last-modified": "Fri, 20 Nov 2026 01:03:46 GMT"
+      },
+      "body": "bodies/05.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:13:56.558Z",
+  "school": "上海交通大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "sjtu-portal",
+  "robotsReviewed": "2026-11-22"
+}

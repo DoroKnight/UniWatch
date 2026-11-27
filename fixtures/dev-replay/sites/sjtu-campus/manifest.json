@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "sjtu-campus",
+  "entryPath": "/tzgg.htm",
+  "routes": [
+    {
+      "path": "/tzgg.htm",
+      "sourceUrl": "https://xygl.sjtu.edu.cn/tzgg.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"5b68-65836e0648b94-gzip\"",
+        "last-modified": "Tue, 04 Aug 2026 11:22:56 GMT"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/tzgg/6.htm",
+      "sourceUrl": "https://xygl.sjtu.edu.cn/tzgg/6.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"5c96-6583ac4cedd40-gzip\"",
+        "last-modified": "Tue, 04 Aug 2026 16:01:33 GMT"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/info/1016/7054.htm",
+      "sourceUrl": "https://xygl.sjtu.edu.cn/info/1016/7054.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"735f-65837f1439a73-gzip\"",
+        "last-modified": "Tue, 04 Aug 2026 12:39:14 GMT"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/info/1016/6914.htm",
+      "sourceUrl": "https://xygl.sjtu.edu.cn/info/1016/6914.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"6222-657c57900101e-gzip\"",
+        "last-modified": "Wed, 29 Jul 2026 20:05:10 GMT"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/info/1016/6904.htm",
+      "sourceUrl": "https://xygl.sjtu.edu.cn/info/1016/6904.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"5b8f-657de1b9d4ab5-gzip\"",
+        "last-modified": "Fri, 31 Jul 2026 01:28:37 GMT"
+      },
+      "body": "bodies/04.html"
+    },
+    {
+      "path": "/info/1016/6924.htm",
+      "sourceUrl": "https://xygl.sjtu.edu.cn/info/1016/6924.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"6fe4-657b73e9770be-gzip\"",
+        "last-modified": "Wed, 29 Jul 2026 03:06:41 GMT"
+      },
+      "body": "bodies/05.html"
+    },
+    {
+      "path": "/info/1016/6934.htm",
+      "sourceUrl": "https://xygl.sjtu.edu.cn/info/1016/6934.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"6a4f-657e08bd8b745-gzip\"",
+        "last-modified": "Fri, 31 Jul 2026 04:23:10 GMT"
+      },
+      "body": "bodies/06.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:28:43.090Z",
+  "school": "上海交通大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "vsb",
+  "robotsReviewed": "2026-11-22"
+}

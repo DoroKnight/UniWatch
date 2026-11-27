@@ -1,0 +1,38 @@
+{
+  "name": "@uni-watch/core",
+  "version": "0.1.0",
+  "description": "Core acquisition, generic/plugin parsing, SQLite WAL state machine, and trusted digest SDK for UniWatch.",
+  "keywords": [
+    "uni-watch",
+    "university",
+    "web-tracker",
+    "parser",
+    "sqlite",
+    "digest"
+  ],
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "better-sqlite3": "13.2.0",
+    "cheerio": "1.2.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.0"
+  }
+}

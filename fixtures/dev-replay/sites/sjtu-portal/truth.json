@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "sjtu-portal",
+  "anchorUtc": "2026-11-22T10:13:56.558Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": {
+    "start": "2026-11-20",
+    "end": "2026-11-22"
+  },
+  "reviewedPaths": [
+    "/tg/index.html",
+    "/tg/index_3.html"
+  ],
+  "coverage": "窗口内在已录制的通知公告列表发现 1 条，首页交大要闻的跨域链接不在本样本范围内。",
+  "items": [
+    {
+      "title": "关于发布2026年上海交通大学概念验证项目征集通知",
+      "url": "https://www.sjtu.edu.cn/tg/20261120/227769.html",
+      "publishedAt": "2026-11-20",
+      "publishedEvidence": "通知公告列表时间与详情标题下的日期一致",
+      "inScope": true,
+      "attachmentUrls": [
+        "https://www.sjtu.edu.cn/resource/upload/202611/20261120_085638_729.docx",
+        "https://www.sjtu.edu.cn/resource/upload/202611/20261120_085713_158.docx",
+        "https://www.sjtu.edu.cn/resource/upload/202611/20261120_085727_154.docx",
+        "https://www.sjtu.edu.cn/resource/upload/202611/20261120_085736_292.docx",
+        "https://www.sjtu.edu.cn/resource/upload/202611/20261120_085802_752.docx",
+        "https://www.sjtu.edu.cn/resource/upload/202611/20261120_085811_434.xlsx"
+      ]
+    },
+    {
+      "title": "上海交通大学2026年主题献血活动通知",
+      "url": "https://www.sjtu.edu.cn/tg/20261120/227768.html",
+      "publishedAt": "2026-11-19",
+      "publishedEvidence": "列表与详情均显示 11 月 19 日。URL 日期为 11 月 20 日。",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "关于组织第21届“银鸽之光”上海市国际传播好作品好项目征集的通知",
+      "url": "https://www.sjtu.edu.cn/tg/20261116/227650.html",
+      "publishedAt": "2026-11-16",
+      "publishedEvidence": "列表与详情标题下的日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    }
+  ],
+  "failedChannels": []
+}

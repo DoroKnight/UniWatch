@@ -1,0 +1,19 @@
+{
+  "name": "@uni-watch/cli",
+  "version": "0.1.0",
+  "description": "Standalone CLI host for UniWatch subscriptions, local HTTP replay demos, and digest inspection.",
+  "keywords": [
+    "uni-watch",
+    "cli",
+    "university",
+    "web-tracker"
+  ],
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": { "node": ">=22" },
+  "bin": { "uniwatch": "./dist/index.js" },
+  "files": ["dist"],
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "dependencies": { "@uni-watch/core": "workspace:*" }
+}

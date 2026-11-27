@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "kind": "synthetic",
+  "siteId": "synthetic-cs",
+  "entryPath": "/cs/",
+  "routes": [
+    {
+      "path": "/cs/",
+      "sourceUrl": "https://campus.example/cs/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/index.html",
+      "conditional": true
+    },
+    {
+      "path": "/cs/news?page=2",
+      "sourceUrl": "https://campus.example/cs/news?page=2",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/news-2.html",
+      "conditional": true
+    },
+    {
+      "path": "/cs/detail/pinned",
+      "sourceUrl": "https://campus.example/cs/detail/pinned",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/pinned.html"
+    },
+    {
+      "path": "/cs/detail/scholarship",
+      "sourceUrl": "https://campus.example/cs/detail/scholarship",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/scholarship.html",
+      "variants": { "updated": "bodies/scholarship-updated.html" },
+      "conditional": true
+    },
+    {
+      "path": "/cs/detail/summer",
+      "sourceUrl": "https://campus.example/cs/detail/summer",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/summer.html"
+    },
+    {
+      "path": "/cs/detail/lecture",
+      "sourceUrl": "https://campus.example/cs/detail/lecture",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/lecture.html"
+    },
+    {
+      "path": "/cs/slow",
+      "sourceUrl": "https://campus.example/cs/slow",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/slow.html",
+      "delayMs": 60
+    },
+    {
+      "path": "/cs/gateway-timeout",
+      "sourceUrl": "https://campus.example/cs/gateway-timeout",
+      "status": 504
+    },
+    {
+      "path": "/cs/hang",
+      "sourceUrl": "https://campus.example/cs/hang",
+      "status": 200,
+      "hang": true
+    },
+    {
+      "path": "/engineering/",
+      "sourceUrl": "https://campus.example/engineering/",
+      "status": 200,
+      "headers": { "content-type": "text/html; charset=utf-8" },
+      "body": "bodies/engineering.html"
+    }
+  ]
+}

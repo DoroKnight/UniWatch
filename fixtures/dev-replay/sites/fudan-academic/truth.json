@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "fudan-academic",
+  "anchorUtc": "2026-11-22T10:14:05.544Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": {
+    "start": "2026-11-20",
+    "end": "2026-11-22"
+  },
+  "reviewedPaths": [
+    "/9397/list.htm",
+    "/9397/list2.htm"
+  ],
+  "coverage": "使用首页链接到的综合工作动态。列表及次页未见窗口内条目。",
+  "items": [
+    {
+      "title": "关于开展2027年加拿大阿尔伯塔大学本科生实习项目申请与推荐工作的通知",
+      "url": "https://jwc.fudan.edu.cn/36/18/c27279a800280/page.htm",
+      "publishedAt": "2026-11-19",
+      "publishedEvidence": "工作动态列表与详情发布时间一致。申请还未截止。",
+      "inScope": false,
+      "reason": "早于三日窗口",
+      "attachmentUrls": [
+        "https://jwc.fudan.edu.cn/_upload/article/files/b8/d6/fe2423514e3fbb476ddd29954c09/2be369cf-9d8d-4847-88fc-b306012da4a8.pdf",
+        "https://jwc.fudan.edu.cn/_upload/article/files/b8/d6/fe2423514e3fbb476ddd29954c09/7b5e9f18-cd02-42c7-b05b-b2b8e5605714.doc"
+      ]
+    },
+    {
+      "title": "学校教材中心（教材基地）参加2026年全国教材管理人员培训班",
+      "url": "https://jwc.fudan.edu.cn/30/71/c25325a798833/page.htm",
+      "publishedAt": "2026-11-09",
+      "publishedEvidence": "工作动态列表与详情发布时间一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    }
+  ],
+  "failedChannels": [
+    {
+      "url": "https://jwc.fudan.edu.cn/28/3d/c27267a796733/page.htm",
+      "reason": "详情转至统一身份认证，仅纳入覆盖缺口"
+    }
+  ]
+}

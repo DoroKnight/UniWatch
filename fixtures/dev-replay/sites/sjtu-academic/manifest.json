@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "sjtu-academic",
+  "entryPath": "/",
+  "routes": [
+    {
+      "path": "/",
+      "sourceUrl": "https://jwc.sjtu.edu.cn/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"8d12-660b0809111a8-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 07:50:47 GMT"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/xwtg/tztg.htm",
+      "sourceUrl": "https://jwc.sjtu.edu.cn/xwtg/tztg.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"89f6-660b0891b6660-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 07:53:11 GMT"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/xwtg/tztg/237.htm",
+      "sourceUrl": "https://jwc.sjtu.edu.cn/xwtg/tztg/237.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"8b43-660b0e961b1f8-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 08:20:06 GMT"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/info/1257/129661.htm",
+      "sourceUrl": "https://jwc.sjtu.edu.cn/info/1257/129661.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"1354a-6600dbe9a7784-gzip\"",
+        "last-modified": "Thu, 12 Nov 2026 05:40:08 GMT"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/info/1258/129491.htm",
+      "sourceUrl": "https://jwc.sjtu.edu.cn/info/1258/129491.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"7a97-65f7fe8bc7d40-gzip\"",
+        "last-modified": "Thu, 05 Nov 2026 04:27:10 GMT"
+      },
+      "body": "bodies/04.html"
+    },
+    {
+      "path": "/info/1257/129431.htm",
+      "sourceUrl": "https://jwc.sjtu.edu.cn/info/1257/129431.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "max-age=600",
+        "etag": "\"7032-6600dbea3ddf9-gzip\"",
+        "last-modified": "Thu, 12 Nov 2026 05:40:09 GMT"
+      },
+      "body": "bodies/05.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:13:59.298Z",
+  "school": "上海交通大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "vsb",
+  "robotsReviewed": "2026-11-22"
+}

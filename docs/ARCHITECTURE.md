@@ -1,0 +1,41 @@
+# UniWatch 架构设计
+
+UniWatch 采用**五层解耦、核心零宿主依赖**的 pnpm Monorepo 架构，将高校官网的边界推导、受控采集、通用/专用解析、SQLite 持久化状态机与摘要可信校验全部沉淀在 `@uni-watch/core`，宿主应用（CLI 或桌面端）只注入模型客户端、渲染器与隔离认证会话。
+
+## 整体分层与数据流
+
+```mermaid
+flowchart LR
+  Host["宿主应用 (@uni-watch/cli / @uni-watch/dela-adapter)"] --> Engine["TrackerEngine (engine.ts / tracker.ts)"]
+  Engine --> Scope["1. 边界与规范化 (scope/site-scope.ts)"]
+  Engine --> Acquire["2. 受控采集与限速 (acquire/fetcher.ts, scheduler.ts)"]
+  Acquire --> Parse["3. 解析与日期核实 (parse/list-parser.ts, detail-parser.ts, worker-pool)"]
+  Parse --> Storage["4. SQLite WAL 状态机 (storage/sqlite-store.ts, messages.ts)"]
+  Storage --> Digest["5. 摘要生成与闭环校验 (digest/prompt-pack.ts, generate-digest.ts, validator.ts)"]
+  Acquire -. "空壳升级" .-> Renderer["宿主隔离 PageRenderer"]
+  Acquire -. "白名单域按跳匹配" .-> Auth["宿主 AuthSessionResolver"]
+  Digest -. "受限正文外发门禁" .-> Consent["D4 external_llm_consent_at"]
+```
+
+## 包与模块职责
+
+| 包 / 模块 | 路径 | 职责说明 |
+| :--- | :--- | :--- |
+| **`@uni-watch/core`** | `packages/core/src/` | 核心引擎。对外入口统一由 `index.ts` 与 `createTrackerEngine` 暴露，内部按 `scope/`、`acquire/`、`parse/`、`storage/`、`digest/` 分层。 |
+| **`@uni-watch/cli`** | `packages/cli/src/` | 最小命令行宿主（`add` / `status` / `refresh` / `retry` / `show`），支持前台取消、后台扫描与本地回放演示。 |
+| **`@uni-watch/dela-adapter`** | `packages/dela-adapter/src/` | 面向 Dela v3（`origin/refactor/v3`）的**干净室 Apache-2.0 薄适配层**，以纯 TypeScript 结构契约对接 Dela 用户模型路由、校园会话与 Electron 沙箱渲染器，无 Electron/GPL 硬依赖。 |
+| **`scripts/replay`** | `scripts/replay/src/` | 网页录制器、本机离线 HTTP 回放服务（支持慢响应/超时/更新版本注入）、开发集核验与跨校留出集评分器（`seal` / `predict` / `score`）。 |
+
+## 安全、隐私与可靠性边界
+
+1. **SSRF 与站内边界（`scope/site-scope.ts`、`acquire/fetcher.ts`）**：
+   - 仅允许 HTTP(S)，逐跳解析 DNS 并固定连接 IP，默认拒绝回环与私网地址；手动处理最多 5 跳重定向与单页 2 MiB 流式上限。
+   - **D1 外链规则**：列表直指外域（如微信公众号）时，仅允许最多 1 跳只读正文/日期核实，绝不以该外域继续发现新栏目。
+2. **受限来源会话隔离与 D4 知情同意（`acquire/fetcher.ts`、`digest/generate-digest.ts`）**：
+   - `AuthSessionResolver.match(url)` 按白名单逐跳匹配，公开站点与重定向至非授权域的请求不会触及校园会话；HTTP 缓存键与 `fact_card_cache` 均按 `authenticated` / `public` 分区隔离。
+   - `401`/`403`、SSO/jAccount 登录重定向或 `CampusAuthError` 统一转化为 `auth_required`，失败时保留已发布的 `activeDigestId` 与历史消息。
+   - 当包含 `authenticated` 正文并选用外部云端模型（`isExternalCloud !== false`）且 `external_llm_consent_at` 为空时，直接以 `consent_required` 阻断（`0` 次模型请求）；本机回环端点（`isLoopbackBaseUrl`）可直接生成。
+3. **隔离页面渲染（`packages/dela-adapter/src/electron-renderer.ts`）**：
+   - 每次动态渲染创建全新非持久临时分区 `uniwatch-render-<uuid>`（绝不复用 `persist:dela-campus`），强制开启 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`，并在超时、取消或完成后强制销毁窗口并清空临时存储。
+4. **三层可追溯与原子发布（`digest/validator.ts`、`storage/sqlite-store.ts`）**：
+   - 模型只输出材料短 ID（`M1`、`M2`...）与裁定；框架校验引用闭环并由确定性代码渲染统计数字、原文链接与 8–14 天历史归档，单事务提交并切换 `active_digest_id`。

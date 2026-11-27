@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - uses: pnpm/action-setup@v6.1.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm test
+      - run: pnpm test:cli
+      - run: >-
+          pnpm --filter @uni-watch/core exec node --input-type=module -e
+          "import { createTrackerEngine, openTrackerDatabase } from '@uni-watch/core'; if (typeof createTrackerEngine !== 'function' || typeof openTrackerDatabase !== 'function') process.exit(1)"
+      - run: >-
+          pnpm --filter @uni-watch/dela-adapter exec node --input-type=module -e
+          "import { createDelaWebsiteAdapter } from '@uni-watch/dela-adapter'; if (typeof createDelaWebsiteAdapter !== 'function') process.exit(1)"
+      - run: node packages/cli/dist/index.js --help

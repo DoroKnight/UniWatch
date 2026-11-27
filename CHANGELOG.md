@@ -1,0 +1,26 @@
+# 更新日志（Changelog）
+
+本文件记录 **UniWatch** 的重要版本变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+
+## [0.1.0] - 2026-11-27
+
+首个开源预览版本（Public Preview），提供完整的高校官网追踪 SDK、CLI 宿主、Dela v3 干净室适配包及离线录制回放工具链。
+
+### 新增
+
+- **`@uni-watch/core`**：
+  - 站点边界推导与 SSRF 防护（DNS 固定 IP、重定向限制、列表外域单跳只读核实）。
+  - 受控 HTTP 抓取、主机级并发/间隔限速与 WHATWG 编码嗅探解码（支持 GB2312/GBK/GB18030 与 UTF-8）。
+  - 通用公告列表/详情/日期核实解析器，覆盖 Feed、JSON-LD、内嵌 JSON、WebPlus、VSB、JYSD 等常见高校模板家族；支持发布日期与活动/截止日期隔离。
+  - `SiteParserPlugin` 纯函数插件注册表与内置 [`sjtuJwcParser`](packages/core/src/parse/examples/sjtu-jwc.ts) 专用解析器示例。
+  - SQLite WAL 增量状态机：区分 3 日补查、7 日简报、14 天归档，支持内容实质变更重提、偏好版本冻结、超长正文 Map-Reduce 事实卡缓存与 Worker Pool 隔离。
+  - 确定性引用闭环校验、`retryDigestGeneration` 零重抓重试，以及受限来源外发云模型前的知情同意门禁。
+  - `createTrackerEngine` 统一生命周期总控门面（非阻塞扫描、启动补查、优雅中止与全表退订）。
+- **`@uni-watch/cli`**：
+  - 独立命令行宿主 `uniwatch`，支持 `add`、`refresh`、`pref`、`status`、`show`、`retry` 命令及本机离线回放模式。
+- **`@uni-watch/dela-adapter`**：
+  - 面向 Dela v3 的独立 Apache-2.0 干净室适配包，桥接模型路由、白名单校园认证会话、临时沙箱 Electron 渲染器与通知中心数据格式。
+- **`scripts/replay` & `fixtures/dev-replay`**：
+  - 匿名页面录制器、可控故障注入本机 HTTP 回放服务器、8 站开发集核验与盲测评分脚本。
+- **开源工程配套**：
+  - Windows / Ubuntu × Node 22 / 24 GitHub Actions CI、Apache-2.0 许可证、安全策略、隐私说明与功能边界文档。

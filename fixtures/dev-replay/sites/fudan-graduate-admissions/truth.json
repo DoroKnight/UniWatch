@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "fudan-graduate-admissions",
+  "anchorUtc": "2026-11-22T10:28:46.340Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": {
+    "start": "2026-11-20",
+    "end": "2026-11-22"
+  },
+  "reviewedPaths": [
+    "/15157/list.htm",
+    "/15157/list2.htm"
+  ],
+  "coverage": "范围为硕士招生动态首两页。所录列表未见窗口内条目，外链和其他招生栏目未纳入。",
+  "items": [
+    {
+      "title": "2027年全国硕士研究生招生考试复旦大学报考点（代码3102）考生材料审核须知",
+      "url": "https://gsao.fudan.edu.cn/26/84/c15157a796292/page.htm",
+      "publishedAt": "2026-10-26",
+      "publishedEvidence": "列表日期与详情标题下日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "关于核对2027年全国硕士研究生招生考试网报信息的提醒",
+      "url": "https://gsao.fudan.edu.cn/21/17/c15157a794903/page.htm",
+      "publishedAt": "2026-10-20",
+      "publishedEvidence": "列表日期与详情标题下日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "复旦大学2027年全国硕士研究生招生考试网上报名公告",
+      "url": "https://gsao.fudan.edu.cn/1b/b8/c15157a793528/page.htm",
+      "publishedAt": "2026-10-08",
+      "publishedEvidence": "列表日期与详情标题下日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "2027年全国硕士研究生招生考试复旦大学报考点（代码3102）网上报名公告",
+      "url": "https://gsao.fudan.edu.cn/1b/b7/c15157a793527/page.htm",
+      "publishedAt": "2026-10-08",
+      "publishedEvidence": "列表日期与详情标题下日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "2026年硕士研究生招生录取阶段有关事项提示",
+      "url": "https://gsao.fudan.edu.cn/ed/ee/c15157a781806/page.htm",
+      "publishedAt": "2026-06-02",
+      "publishedEvidence": "列表日期与详情标题下日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "复旦大学2026年硕士研究生招生考试复试阶段考生须知",
+      "url": "https://gsao.fudan.edu.cn/ca/2e/c15157a772654/page.htm",
+      "publishedAt": "2026-03-18",
+      "publishedEvidence": "列表日期与详情标题下日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    }
+  ],
+  "failedChannels": []
+}

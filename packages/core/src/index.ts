@@ -1,0 +1,67 @@
+export {
+  grantExternalLlmConsent,
+  openTrackerDatabase,
+  commitAcquisition,
+  readAcquisitionSnapshot,
+  publishDigest,
+  readActiveDigest,
+  revokeExternalLlmConsent,
+  type AcquisitionSnapshot,
+  type DigestPublication,
+  type ReadActiveDigestOptions,
+  type TrackerDatabase,
+} from './storage/sqlite-store.ts';
+export { commitParsedAcquisition } from './storage/parsed-snapshot.ts';
+export {
+  ConsentRequiredError,
+  generateAndPublishDigest,
+  type DigestGenerationOptions,
+  type DigestGenerationResult,
+  type DigestModel,
+  type DigestUpdatedEvent,
+} from './digest/generate-digest.ts';
+export {
+  createGeminiModel,
+  createModelFromEnv,
+  createOpenAiCompatibleModel,
+  isLoopbackBaseUrl,
+  type EnvModelConfig,
+  type GeminiNativeModelOptions,
+  type OpenAiCompatibleModelOptions,
+} from './digest/llm-model.ts';
+export type { DigestPrompt } from './digest/prompt-pack.ts';
+export {
+  beginSubscription, failInitialScan, listTrackerSubscriptions, readTrackerStatus,
+  recoverPendingGeneration, refreshTracker, retryTrackerDigest, runInitialScan,
+  unsubscribeTracker, updateTrackerPreference,
+  type BeginSubscriptionOptions, type InitialScanJob, type PreferenceVersionResult, type RefreshTrackerOptions,
+  type RetryDigestOptions, type RunInitialScanOptions, type TrackerStatus, type UpdatePreferenceOptions,
+} from './tracker.ts';
+export {
+  createTrackerEngine,
+  type SubscribeInput,
+  type TrackerEngine,
+  type TrackerEngineOptions,
+  type TrackerEvents,
+} from './engine.ts';
+export {
+  createPageFetcher, FetchError,
+  type AuthSessionResolver, type FetchErrorCode, type FetcherNetworkSeam,
+  type FetchTransport, type FetchTransportRequest, type FetchTransportResponse, type PageFetcher,
+} from './acquire/fetcher.ts';
+export {
+  createHostRateLimiter,
+  type AcquisitionBudget,
+  type HostRateLimit,
+  type HostRateLimiter,
+} from './acquire/scheduler.ts';
+export {
+  createParseWorkerPool, ParseQueueFullError, type ParseWorkerPool, type ParseWorkerPoolOptions,
+} from './parse/parse-worker-pool.ts';
+export {
+  createSiteParserRegistry, type SiteParserPage, type SiteParserPlugin, type SiteParserRegistry,
+  type SiteParserResult, type SiteParserScope, type SiteParserStage,
+} from './parse/site-parser.ts';
+export { sjtuJwcParser } from './parse/examples/sjtu-jwc.ts';
+export { findRelatedSubSites, type RelatedSubSite } from './scope/site-scope.ts';
+export type { PageRenderer, PageRendererInput, PageRenderingOptions } from './parse/page-renderer.ts';

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="UniWatch logo">
+  <defs>
+    <linearGradient id="uw-bg" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="uw-accent" x1="32" y1="28" x2="96" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#uw-bg)" stroke="#334155" stroke-width="2"/>
+  <path d="M36 32h40l16 16v48a8 8 0 0 1-8 8H36a8 8 0 0 1-8-8V40a8 8 0 0 1 8-8z" fill="#1E293B" stroke="#475569" stroke-width="2.5"/>
+  <path d="M76 32v16h16" fill="none" stroke="#475569" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M40 58h24M40 70h38M40 82h28" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="84" cy="78" r="14" fill="#0F172A" stroke="url(#uw-accent)" stroke-width="3.5"/>
+  <circle cx="84" cy="78" r="5" fill="#38BDF8"/>
+  <path d="M98 64a20 20 0 0 1 0 28" fill="none" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+</svg>

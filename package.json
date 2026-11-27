@@ -1,0 +1,36 @@
+{
+  "name": "uni-watch",
+  "version": "0.1.0",
+  "description": "Open-source university website tracking and source-grounded digest framework.",
+  "keywords": [
+    "university",
+    "announcements",
+    "web-tracker",
+    "rss",
+    "sqlite",
+    "llm-digest",
+    "typescript"
+  ],
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.33.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "pnpm -r build && tsc -p tsconfig.replay.json",
+    "test": "vitest run && pnpm test:replay",
+    "test:replay": "pnpm test:fixtures && node --experimental-strip-types --test scripts/replay/test/replay.test.ts",
+    "test:fixtures": "node --experimental-strip-types --test scripts/replay/test/handler.test.ts scripts/replay/test/record.test.ts scripts/replay/test/site-acceptance.test.ts",
+    "test:cli": "node --experimental-strip-types --test scripts/replay/test/cli.test.ts",
+    "verify:sites": "node --experimental-strip-types scripts/replay/src/verify-sites.ts",
+    "verify:dev-set": "pnpm test:fixtures && node --experimental-strip-types scripts/replay/src/verify-sites.ts --dev-set",
+    "replay": "node --experimental-strip-types scripts/replay/src/cli.ts",
+    "record": "node --experimental-strip-types scripts/replay/src/record.ts",
+    "holdout": "node --experimental-strip-types scripts/replay/src/verify-holdout.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "6.0.3",
+    "vitest": "5.1.1"
+  }
+}

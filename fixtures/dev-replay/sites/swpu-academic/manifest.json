@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "swpu-academic",
+  "entryPath": "/dean/",
+  "routes": [
+    {
+      "path": "/dean/",
+      "sourceUrl": "https://www.swpu.edu.cn/dean/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"c26b-660abd06bd3c7-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 02:15:12 GMT"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/dean/tzgg.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/dean/tzgg.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"5132-660abd67725fa-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 02:16:54 GMT"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/dean/tzgg/47.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/dean/tzgg/47.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"519f-660ac3abab389-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 02:44:56 GMT"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/dean/info/1050/16711.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/dean/info/1050/16711.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"13cf0-660abca6d8613-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 02:13:32 GMT"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/dean/info/1050/16701.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/dean/info/1050/16701.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"2e2a9-660abd4588e04-gzip\"",
+        "last-modified": "Fri, 20 Nov 2026 02:16:18 GMT"
+      },
+      "body": "bodies/04.html"
+    },
+    {
+      "path": "/dean/info/1050/16681.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/dean/info/1050/16681.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"530e-66099a1c98e5b-gzip\"",
+        "last-modified": "Thu, 19 Nov 2026 04:33:40 GMT"
+      },
+      "body": "bodies/05.html"
+    },
+    {
+      "path": "/dean/info/1053/16651.htm",
+      "sourceUrl": "https://www.swpu.edu.cn/dean/info/1053/16651.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html",
+        "content-language": "zh-CN",
+        "cache-control": "private, max-age=600",
+        "etag": "\"789a-6605ac3ad368e-gzip\"",
+        "last-modified": "Mon, 16 Nov 2026 01:33:26 GMT"
+      },
+      "body": "bodies/06.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:29:04.725Z",
+  "school": "西南石油大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "vsb",
+  "robotsReviewed": "2026-11-22"
+}

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "swpu-academic",
+  "anchorUtc": "2026-11-22T10:29:04.725Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": {
+    "start": "2026-11-20",
+    "end": "2026-11-22"
+  },
+  "reviewedPaths": [
+    "/dean/tzgg.htm",
+    "/dean/tzgg/47.htm"
+  ],
+  "coverage": "范围为 /dean/ 的通知公告首两页。首页和栏目均展示同一条窗口内公告。",
+  "items": [
+    {
+      "title": "关于我校首批AI赋能新形态课程培育建设项目验收评审结果的公示",
+      "url": "https://www.swpu.edu.cn/dean/info/1050/16711.htm",
+      "publishedAt": "2026-11-20",
+      "publishedEvidence": "通知公告列表与该详情链接配对的可见日期，首页交叉核对一致",
+      "inScope": true
+    },
+    {
+      "title": "关于2026年校级AI赋能新形态课程培育建设项目拟立项名单的公示",
+      "url": "https://www.swpu.edu.cn/dean/info/1050/16701.htm",
+      "publishedAt": "2026-11-19",
+      "publishedEvidence": "通知公告列表与该详情链接配对的可见日期，首页交叉核对一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "西南石油大学2026年优秀教研室主任和优秀教学管理人员评选结果公示",
+      "url": "https://www.swpu.edu.cn/dean/info/1050/16681.htm",
+      "publishedAt": "2026-11-16",
+      "publishedEvidence": "通知公告列表与该详情链接配对的可见日期，首页交叉核对一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "关于开展2027年春季学期教材选用工作的通知",
+      "url": "https://www.swpu.edu.cn/dean/info/1053/16651.htm",
+      "publishedAt": "2026-11-13",
+      "publishedEvidence": "通知公告列表与该详情链接配对的可见日期，首页交叉核对一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    }
+  ],
+  "failedChannels": []
+}

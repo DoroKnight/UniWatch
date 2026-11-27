@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "fudan-academic",
+  "entryPath": "/main.htm",
+  "routes": [
+    {
+      "path": "/main.htm",
+      "sourceUrl": "https://jwc.fudan.edu.cn/main.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/9397/list.htm",
+      "sourceUrl": "https://jwc.fudan.edu.cn/9397/list.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/9397/list2.htm",
+      "sourceUrl": "https://jwc.fudan.edu.cn/9397/list2.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/36/18/c27279a800280/page.htm",
+      "sourceUrl": "https://jwc.fudan.edu.cn/36/18/c27279a800280/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/30/71/c25325a798833/page.htm",
+      "sourceUrl": "https://jwc.fudan.edu.cn/30/71/c25325a798833/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/04.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:14:05.544Z",
+  "school": "复旦大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "webplus",
+  "robotsReviewed": "2026-11-22"
+}

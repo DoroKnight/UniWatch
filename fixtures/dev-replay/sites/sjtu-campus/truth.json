@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "sjtu-campus",
+  "anchorUtc": "2026-11-22T10:28:43.090Z",
+  "siteTimezone": "Asia/Shanghai",
+  "window": {
+    "start": "2026-11-20",
+    "end": "2026-11-22"
+  },
+  "reviewedPaths": [
+    "/tzgg.htm",
+    "/tzgg/6.htm"
+  ],
+  "coverage": "采用公开通知公告栏作为入口。所录列表未见窗口内记录，标注的详情日期来自站点发布日期。",
+  "items": [
+    {
+      "title": "关于进一步加强校园电动自行车管理的告知书",
+      "url": "https://xygl.sjtu.edu.cn/info/1016/7054.htm",
+      "publishedAt": "2026-07-29",
+      "publishedEvidence": "公告列表日期与详情显式发布日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "54741234热线平台关于2026年端午节放假的通知",
+      "url": "https://xygl.sjtu.edu.cn/info/1016/6914.htm",
+      "publishedAt": "2026-06-16",
+      "publishedEvidence": "公告列表日期与详情显式发布日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "李政道图书馆2026年端午假期开放通知",
+      "url": "https://xygl.sjtu.edu.cn/info/1016/6904.htm",
+      "publishedAt": "2026-06-16",
+      "publishedEvidence": "公告列表日期与详情显式发布日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "钱学森图书馆2026年端午假期开放公告",
+      "url": "https://xygl.sjtu.edu.cn/info/1016/6924.htm",
+      "publishedAt": "2026-06-13",
+      "publishedEvidence": "公告列表日期与详情显式发布日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    },
+    {
+      "title": "图书馆考试季延长开放通知",
+      "url": "https://xygl.sjtu.edu.cn/info/1016/6934.htm",
+      "publishedAt": "2026-06-05",
+      "publishedEvidence": "公告列表日期与详情显式发布日期一致",
+      "inScope": false,
+      "reason": "早于三日窗口"
+    }
+  ],
+  "failedChannels": []
+}

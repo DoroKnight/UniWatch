@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "kind": "public",
+  "siteId": "fudan-cs",
+  "entryPath": "/",
+  "routes": [
+    {
+      "path": "/",
+      "sourceUrl": "https://cs.fudan.edu.cn/",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/00.html"
+    },
+    {
+      "path": "/24257/list.htm",
+      "sourceUrl": "https://cs.fudan.edu.cn/24257/list.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/01.html"
+    },
+    {
+      "path": "/24257/list2.htm",
+      "sourceUrl": "https://cs.fudan.edu.cn/24257/list2.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/02.html"
+    },
+    {
+      "path": "/28/c7/c24257a796871/page.htm",
+      "sourceUrl": "https://cs.fudan.edu.cn/28/c7/c24257a796871/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/03.html"
+    },
+    {
+      "path": "/1a/fa/c24257a793338/page.htm",
+      "sourceUrl": "https://cs.fudan.edu.cn/1a/fa/c24257a793338/page.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/04.html"
+    },
+    {
+      "path": "/24256/list.htm",
+      "sourceUrl": "https://cs.fudan.edu.cn/24256/list.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/05.html"
+    },
+    {
+      "path": "/24256/list2.htm",
+      "sourceUrl": "https://cs.fudan.edu.cn/24256/list2.htm",
+      "status": 200,
+      "headers": {
+        "content-type": "text/html"
+      },
+      "body": "bodies/06.html"
+    }
+  ],
+  "capturedAtUtc": "2026-11-22T10:14:02.110Z",
+  "school": "复旦大学",
+  "siteTimezone": "Asia/Shanghai",
+  "templateFamily": "webplus",
+  "robotsReviewed": "2026-11-22"
+}
