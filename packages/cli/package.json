@@ -15,5 +15,8 @@
   "bin": { "uniwatch": "./dist/index.js" },
   "files": ["dist"],
   "scripts": { "build": "tsc -p tsconfig.json" },
-  "dependencies": { "@uni-watch/core": "workspace:*" }
+  "dependencies": {
+    "@uni-watch/core": "workspace:*",
+    "better-sqlite3": "13.2.0"
+  }
 }

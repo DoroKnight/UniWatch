@@ -53,7 +53,7 @@ UniWatch 让用户只需输入一个高校官网入口 URL，即可自动推导�
 
 UniWatch 的扩展能力沿两条正交轴设计，互不耦合：
 
-- **宿主应用适配器（Host Adapter）**：负责将 `@uni-watch/core` 接入具体的桌面端或阅读器。[`@uni-watch/dela-adapter`](packages/dela-adapter) 即为面向 [Dela](https://github.com/Chang-Yo/Dela) v3 的干净室 Apache-2.0 适配层，负责桥接用户模型路由、校园认证会话、临时沙箱 Electron 渲染器与通知中心数据契约，**本身不负责网页结构解析**。
+- **宿主应用适配器（Host Adapter）**：负责将 `@uni-watch/core` 接入具体的桌面端或阅读器。[`@uni-watch/dela-adapter`](packages/dela-adapter) 为面向 [Dela](https://github.com/Chang-Yo/Dela) 的仓内干净室 Apache-2.0 参考实现，通用 Electron 沙箱渲染器则已收口至 `@uni-watch/core/electron`；生产环境按 [Dela 接入指南](docs/DELA_INTEGRATION.md) 直接依赖 `@uni-watch/core` 接入，**适配器本身不负责网页结构解析**。
 - **站点专用解析器（`SiteParserPlugin`）**：针对结构稳定的特定高校栏目（例如内置示例 [`sjtuJwcParser`](packages/core/src/parse/examples/sjtu-jwc.ts)），按域名与路径段注册无状态纯函数解析器，仅消费框架抓回的页面内容并返回统一结构（`@uni-watch/dela-adapter` 默认自动注册该示例）。
 
 ## 实机运行效果
@@ -111,9 +111,9 @@ UniWatch 的扩展能力沿两条正交轴设计，互不耦合：
 
 | 包 / 模块 | 职责说明 |
 | :--- | :--- |
-| [`packages/core`](packages/core) | 核心 SDK（`@uni-watch/core`），对外暴露 `createTrackerEngine`、解析插件契约与底层原语。 |
+| [`packages/core`](packages/core) | 核心 SDK（`@uni-watch/core`，含 `@uni-watch/core/electron` 子路径，`better-sqlite3` 为 `peerDependencies`），对外暴露 `createTrackerEngine`、解析插件契约与底层原语。 |
 | [`packages/cli`](packages/cli) | 命令行宿主（`uniwatch`），支持前后台扫描、真实模型调用、本机回放演示与结构化输出。 |
-| [`packages/dela-adapter`](packages/dela-adapter) | 对接 Dela v3 的独立适配层（模型路由、白名单校园会话、沙箱临时渲染与通知转换）。 |
+| [`packages/dela-adapter`](packages/dela-adapter) | 对接 Dela v3 的仓内私有参考适配层（模型路由、白名单校园会话与通知转换）。 |
 | [`scripts/replay`](scripts/replay) | 离线录制、慢响应/超时/更新版本注入与留出集评分流程。 |
 
 ## 快速开始
@@ -195,9 +195,9 @@ await engine.subscribe({
 });
 ```
 
-### 4. Dela 桌面端适配（`@uni-watch/dela-adapter`）
+### 4. Dela 桌面端适配（`@uni-watch/dela-adapter` 与 [Dela 接入指南](docs/DELA_INTEGRATION.md)）
 
-`@uni-watch/dela-adapter` 通过纯结构化 TypeScript 契约对接 Dela v3，不引入 GPL 或 Electron 运行时依赖：
+仓内私有包 `@uni-watch/dela-adapter` 演示了如何通过纯结构化 TypeScript 契约对接 Dela v3；生产环境下推荐 Dela 直接依赖 `@uni-watch/core`（含 `@uni-watch/core/electron`），详见 [Dela 接入指南](docs/DELA_INTEGRATION.md)：
 
 ```ts
 import { createDelaWebsiteAdapter } from '@uni-watch/dela-adapter';
@@ -228,6 +228,7 @@ const adapter = createDelaWebsiteAdapter({
 | 文档 | 内容 | 读者 |
 | :--- | :--- | :--- |
 | [架构设计](docs/ARCHITECTURE.md) | 五层解耦架构图、模块职责与安全/隔离边界 | 集成者、贡献者 |
+| [Dela 接入指南](docs/DELA_INTEGRATION.md) | Dela v3 依赖包接入配置、ASAR 兼容与安装版验收清单 | Dela 集成者 |
 | [开发文档](docs/DEVELOPMENT.md) | 目录组织、工具链、验证命令与离线回放说明 | 贡献者（先读） |
 | [产品目标设计](docs/PRODUCT_DESIGN.md) | 订阅单位、三层摘要模板与核心行为基线 | 贡献者、产品设计 |
 | [隐私说明](docs/PRIVACY.md) | 本地存储、联网去向、缓存分区与云模型同意门禁 | 使用者、集成者 |

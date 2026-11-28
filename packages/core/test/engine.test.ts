@@ -101,3 +101,75 @@ test('createTrackerEngine runs non-blocking subscribe, graceful pauseAndShutdown
     }
   }
 });
+
+test('createTrackerEngine respects parseWorkerMode inline and skips parsePool workers', async () => {
+  const { dir, dbPath } = tempDbPath();
+  let poolCalls = 0;
+
+  const throwingPool = {
+    async parseList(): Promise<never> {
+      poolCalls += 1;
+      throw new Error('parsePool.parseList must not be called in inline mode');
+    },
+    async parseDetail(): Promise<never> {
+      poolCalls += 1;
+      throw new Error('parsePool.parseDetail must not be called in inline mode');
+    },
+    hasCapacity: () => true,
+    onCapacityAvailable: () => () => {},
+    waitForCapacity: async () => {},
+    close: async () => {},
+  };
+
+  const network = {
+    async resolveHost() { return [{ address: '93.184.216.34', family: 4 }]; },
+    async transport({ url }: { url: URL }) {
+      const html = url.pathname === '/list'
+        ? `<!doctype html><html><body><ul><li><a href="/info/201">内联解析测试通知</a><span>2026-11-24</span></li></ul></body></html>`
+        : `<!doctype html><html><head><title>内联解析测试通知</title></head><body><article><h1>内联解析测试通知</h1><p>发布时间：2026-11-24</p><p>正文内容。</p></article></body></html>`;
+      return {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+        body: (async function* () { yield Buffer.from(html, 'utf8'); })(),
+      };
+    },
+  };
+
+  const model: DigestModel = {
+    id: 'mock-inline-model',
+    isExternalCloud: false,
+    async generate({ items }) {
+      return { items: items.map(({ id }) => ({ id, decision: 'included', summary: '内联摘要通过。', focus: false })) };
+    },
+  };
+
+  const engine = createTrackerEngine({
+    dbPath,
+    model,
+    network,
+    parsePool: throwingPool,
+    parseWorkerMode: 'inline',
+    clock: () => Date.parse('2026-11-24T08:00:00Z'),
+    rateLimit: { maxConcurrencyPerHost: 2, minIntervalMsPerHost: 0 },
+  });
+
+  try {
+    const job = await engine.subscribe({
+      entryUrl: 'https://campus.example/list',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-11-24T08:00:00Z',
+    });
+    await engine.whenIdle();
+
+    expect(poolCalls).toBe(0);
+    const active = await engine.getActiveDigest(job.subscriptionId);
+    expect(active?.fullMarkdown).toContain('https://campus.example/info/201');
+  } finally {
+    await engine.pauseAndShutdown();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
+    } catch {
+      // Ignore transient Windows file locks on deleted WAL temp directories after db.close().
+    }
+  }
+});

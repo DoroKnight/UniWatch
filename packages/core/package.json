@@ -10,29 +10,50 @@
     "sqlite",
     "digest"
   ],
-  "private": true,
   "type": "module",
   "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DoroKnight/UniWatch.git",
+    "directory": "packages/core"
+  },
+  "homepage": "https://github.com/DoroKnight/UniWatch#readme",
+  "bugs": {
+    "url": "https://github.com/DoroKnight/UniWatch/issues"
+  },
   "engines": {
     "node": ">=22"
   },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "default": "./dist/index.js"
+    },
+    "./electron": {
+      "types": "./dist/electron.d.ts",
+      "default": "./dist/electron.js"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE",
+    "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "better-sqlite3": "13.2.0",
-    "cheerio": "1.2.0"
+    "cheerio": "^1.2.0"
+  },
+  "peerDependencies": {
+    "better-sqlite3": "^13.0.0"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^7.6.0"
+    "@types/better-sqlite3": "^7.6.0",
+    "better-sqlite3": "13.2.0"
   }
 }

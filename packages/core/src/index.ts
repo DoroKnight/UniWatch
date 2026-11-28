@@ -65,3 +65,4 @@ export {
 export { sjtuJwcParser } from './parse/examples/sjtu-jwc.ts';
 export { findRelatedSubSites, type RelatedSubSite } from './scope/site-scope.ts';
 export type { PageRenderer, PageRendererInput, PageRenderingOptions } from './parse/page-renderer.ts';
+export type { ParseWorkerMode } from './parse/parsed-acquisition.ts';

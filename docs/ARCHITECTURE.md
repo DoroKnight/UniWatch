@@ -21,9 +21,9 @@ flowchart LR
 
 | 包 / 模块 | 路径 | 职责说明 |
 | :--- | :--- | :--- |
-| **`@uni-watch/core`** | `packages/core/src/` | 核心引擎。对外入口统一由 `index.ts` 与 `createTrackerEngine` 暴露，内部按 `scope/`、`acquire/`、`parse/`、`storage/`、`digest/` 分层。 |
+| **`@uni-watch/core`** | `packages/core/src/` | 核心引擎（唯一对外 npm 发布包）。对外入口由 `index.ts`（`createTrackerEngine`）与 `electron.ts`（`@uni-watch/core/electron` 通用沙箱渲染器）暴露，`better-sqlite3` 作为 `peerDependencies` 由宿主提供，内部按 `scope/`、`acquire/`、`parse/`、`storage/`、`digest/` 分层。 |
 | **`@uni-watch/cli`** | `packages/cli/src/` | 最小命令行宿主（`add` / `status` / `refresh` / `retry` / `show`），支持前台取消、后台扫描与本地回放演示。 |
-| **`@uni-watch/dela-adapter`** | `packages/dela-adapter/src/` | 面向 Dela v3（`origin/refactor/v3`）的**干净室 Apache-2.0 薄适配层**，以纯 TypeScript 结构契约对接 Dela 用户模型路由、校园会话与 Electron 沙箱渲染器，无 Electron/GPL 硬依赖。 |
+| **`@uni-watch/dela-adapter`** | `packages/dela-adapter/src/` | 仓内私有参考适配层（干净室 Apache-2.0），演示如何以纯 TypeScript 结构契约对接 Dela 用户模型路由、校园会话与通知中心；生产环境按 [Dela 接入指南](DELA_INTEGRATION.md) 由 Dela 直接依赖 `@uni-watch/core` 接入。 |
 | **`scripts/replay`** | `scripts/replay/src/` | 网页录制器、本机离线 HTTP 回放服务（支持慢响应/超时/更新版本注入）、开发集核验与跨校留出集评分器（`seal` / `predict` / `score`）。 |
 
 ## 安全、隐私与可靠性边界
@@ -35,7 +35,7 @@ flowchart LR
    - `AuthSessionResolver.match(url)` 按白名单逐跳匹配，公开站点与重定向至非授权域的请求不会触及校园会话；HTTP 缓存键与 `fact_card_cache` 均按 `authenticated` / `public` 分区隔离。
    - `401`/`403`、SSO/jAccount 登录重定向或 `CampusAuthError` 统一转化为 `auth_required`，失败时保留已发布的 `activeDigestId` 与历史消息。
    - 当包含 `authenticated` 正文并选用外部云端模型（`isExternalCloud !== false`）且 `external_llm_consent_at` 为空时，直接以 `consent_required` 阻断（`0` 次模型请求）；本机回环端点（`isLoopbackBaseUrl`）可直接生成。
-3. **隔离页面渲染（`packages/dela-adapter/src/electron-renderer.ts`）**：
-   - 每次动态渲染创建全新非持久临时分区 `uniwatch-render-<uuid>`（绝不复用 `persist:dela-campus`），强制开启 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`，并在超时、取消或完成后强制销毁窗口并清空临时存储。
+3. **隔离页面渲染（`packages/core/src/electron.ts`，子路径 `@uni-watch/core/electron`）**：
+   - 每次动态渲染创建全新非持久临时分区 `uniwatch-render-<uuid>`（绝不复用宿主持久化认证分区），强制开启 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`，并在超时、取消或完成后强制销毁窗口并清空临时存储。
 4. **三层可追溯与原子发布（`digest/validator.ts`、`storage/sqlite-store.ts`）**：
    - 模型只输出材料短 ID（`M1`、`M2`...）与裁定；框架校验引用闭环并由确定性代码渲染统计数字、原文链接与 8–14 天历史归档，单事务提交并切换 `active_digest_id`。

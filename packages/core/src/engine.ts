@@ -12,6 +12,7 @@ import {
 } from './acquire/scheduler.ts';
 import type { DigestGenerationResult, DigestModel } from './digest/generate-digest.ts';
 import type { PageRenderer, PageRenderingOptions } from './parse/page-renderer.ts';
+import type { ParseWorkerMode } from './parse/parsed-acquisition.ts';
 import type { ParseWorkerPool } from './parse/parse-worker-pool.ts';
 import {
   createSiteParserRegistry,
@@ -94,6 +95,7 @@ export interface TrackerEngineOptions extends Omit<PageRenderingOptions, 'pageRe
   readonly network?: FetcherNetworkSeam;
   readonly siteParsers?: SiteParserRegistry;
   readonly parsePool?: ParseWorkerPool;
+  readonly parseWorkerMode?: ParseWorkerMode;
   readonly hostRateLimiter?: HostRateLimiter;
   readonly rateLimit?: HostRateLimit;
   readonly budget?: AcquisitionBudget;
@@ -238,6 +240,7 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
     rateLimit: options.rateLimit,
     hostRateLimiter: rateLimiter,
     parsePool: options.parsePool,
+    parseWorkerMode: options.parseWorkerMode,
     siteParsers,
     pageRenderer: options.pageRenderer,
     maxRenderedPages: options.maxRenderedPages,

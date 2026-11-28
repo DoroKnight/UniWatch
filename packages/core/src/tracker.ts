@@ -9,7 +9,7 @@ import {
 import { createPublicationWindow } from './parse/date-verifier.ts';
 import type { PageRenderingOptions } from './parse/page-renderer.ts';
 import type { ParseWorkerPool } from './parse/parse-worker-pool.ts';
-import { runParsedAcquisition } from './parse/parsed-acquisition.ts';
+import { runParsedAcquisition, type ParseWorkerMode } from './parse/parsed-acquisition.ts';
 import type { SiteParserRegistry } from './parse/site-parser.ts';
 import { deriveSiteScope } from './scope/site-scope.ts';
 import { findRecoverableGeneration } from './storage/generation-attempts.ts';
@@ -157,6 +157,7 @@ export interface RunInitialScanOptions extends InitialScanJob, PageRenderingOpti
   readonly rateLimit?: HostRateLimit;
   readonly hostRateLimiter?: HostRateLimiter;
   readonly parsePool?: ParseWorkerPool;
+  readonly parseWorkerMode?: ParseWorkerMode;
   readonly siteParsers?: SiteParserRegistry;
   readonly requestTimeoutMs?: number;
   readonly allowExternalDetails?: boolean;
@@ -218,6 +219,7 @@ export async function runInitialScan(db: TrackerDatabase, options: RunInitialSca
       rateLimit: options.rateLimit,
       hostRateLimiter: options.hostRateLimiter,
       parsePool: options.parsePool,
+      parseWorkerMode: options.parseWorkerMode,
       siteParsers: options.siteParsers,
       pageRenderer: options.pageRenderer,
       maxRenderedPages: options.maxRenderedPages,

@@ -18,16 +18,24 @@ import {
 import { createParseWorkerPool, ParseQueueFullError, type ParseWorkerPool } from './parse-worker-pool.ts';
 import type { SiteParserRegistry } from './site-parser.ts';
 
+export type ParseWorkerMode = 'worker' | 'inline';
+
 export interface ParsedAcquisitionOptions extends Omit<AcquisitionScheduleOptions, 'onPage'>, PageRenderingOptions {
   readonly scanAnchorUtc: string;
   readonly siteTimezone: string;
   readonly channelWindowStarts?: ReadonlyMap<string, string>;
   readonly knownNotices?: ReadonlyMap<string, { publishedAt: string; publishedEvidence: string; title: string }>;
   readonly parsePool?: ParseWorkerPool;
+  readonly parseWorkerMode?: ParseWorkerMode;
   readonly siteParsers?: SiteParserRegistry;
 }
 
-const defaultParsePool = import.meta.url.endsWith('.js') ? createParseWorkerPool() : undefined;
+let defaultParsePool: ParseWorkerPool | undefined;
+function getDefaultParsePool(): ParseWorkerPool | undefined {
+  if (!import.meta.url.endsWith('.js')) return undefined;
+  defaultParsePool ??= createParseWorkerPool();
+  return defaultParsePool;
+}
 
 export interface VerifiedNotice {
   readonly originalUrl: string;
@@ -65,8 +73,10 @@ interface NoticeCandidate {
 /** Acquires and verifies the notices in one frozen, site-local first-round window. */
 export async function runParsedAcquisition(options: ParsedAcquisitionOptions): Promise<ParsedAcquisitionResult> {
   const { scanAnchorUtc, siteTimezone, channelWindowStarts, knownNotices,
-    parsePool: customPool, siteParsers, pageRenderer, maxRenderedPages, renderTimeoutMs, ...scheduleOptions } = options;
-  const activePool = customPool ?? defaultParsePool;
+    parsePool: customPool, parseWorkerMode, siteParsers, pageRenderer, maxRenderedPages, renderTimeoutMs, ...scheduleOptions } = options;
+  const activePool = parseWorkerMode === 'inline'
+    ? undefined
+    : (customPool ?? getDefaultParsePool());
   const renderPage = createPageRenderBudget({ pageRenderer, maxRenderedPages, renderTimeoutMs });
   const parseWithBackpressure = async <T>(
     run: () => Promise<T>,

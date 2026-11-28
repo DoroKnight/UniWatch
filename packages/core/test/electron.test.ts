@@ -1,0 +1,135 @@
+import { expect, test } from 'vitest';
+import { createElectronPageRenderer } from '@uni-watch/core/electron';
+
+test('createElectronPageRenderer allocates isolated ephemeral partition, enforces sandbox, and cleans up on success', async () => {
+  const createdPartitions: string[] = [];
+  let cleared = 0;
+  let destroyed = 0;
+  let capturedWebPrefs: Record<string, unknown> | undefined;
+
+  const renderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    async createEphemeralSession(partition) {
+      createdPartitions.push(partition);
+      return {
+        async clearStorageData() {
+          cleared += 1;
+        },
+      };
+    },
+    async createWindow(options) {
+      capturedWebPrefs = options.webPreferences as unknown as Record<string, unknown>;
+      return {
+        async loadURL() {},
+        webContents: {
+          async executeJavaScript() {
+            return '<html><body><div>动态公告列表</div></body></html>';
+          },
+        },
+        destroy() {
+          destroyed += 1;
+        },
+      };
+    },
+  });
+
+  const html = await renderer.render({
+    url: 'https://news.example.edu.cn/',
+    stage: 'discover',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  });
+
+  expect(html).toContain('动态公告列表');
+  expect(createdPartitions[0]).toMatch(/^uniwatch-render-/);
+  expect(capturedWebPrefs?.sandbox).toBe(true);
+  expect(capturedWebPrefs?.contextIsolation).toBe(true);
+  expect(capturedWebPrefs?.nodeIntegration).toBe(false);
+  expect(capturedWebPrefs?.javascript).toBe(true);
+  expect(destroyed).toBe(1);
+  expect(cleared).toBe(1);
+});
+
+test('createElectronPageRenderer enforces maxBytes and cleans up on timeout or abort', async () => {
+  let cleared = 0;
+  let destroyed = 0;
+
+  const oversizedRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    maxBytes: 32,
+    async createEphemeralSession() {
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    async createWindow() {
+      return {
+        async loadURL() {},
+        webContents: {
+          async executeJavaScript() {
+            return '<html><body>' + 'x'.repeat(100) + '</body></html>';
+          },
+        },
+        destroy() { destroyed += 1; },
+      };
+    },
+  });
+
+  await expect(oversizedRenderer.render({
+    url: 'https://large.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  })).rejects.toThrow(/byte limit/);
+  expect(destroyed).toBe(1);
+  expect(cleared).toBe(1);
+
+  const timeoutRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    timeoutMs: 25,
+    async createEphemeralSession() {
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    async createWindow() {
+      return {
+        async loadURL() { await new Promise(() => {}); },
+        webContents: { async executeJavaScript() { return '<html></html>'; } },
+        destroy() { destroyed += 1; },
+      };
+    },
+  });
+
+  await expect(timeoutRenderer.render({
+    url: 'https://slow.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  })).rejects.toThrow();
+  expect(destroyed).toBe(2);
+  expect(cleared).toBe(2);
+
+  const abortController = new AbortController();
+  const abortRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    async createEphemeralSession() {
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    async createWindow() {
+      return {
+        async loadURL() {
+          abortController.abort(new Error('user cancelled'));
+          await new Promise(() => {});
+        },
+        webContents: { async executeJavaScript() { return '<html></html>'; } },
+        destroy() { destroyed += 1; },
+      };
+    },
+  });
+
+  await expect(abortRenderer.render({
+    url: 'https://cancel.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: abortController.signal,
+  })).rejects.toThrow(/user cancelled/);
+  expect(destroyed).toBe(3);
+  expect(cleared).toBe(3);
+});

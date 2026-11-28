@@ -15,12 +15,13 @@
   - `SiteParserPlugin` 纯函数插件注册表与内置 [`sjtuJwcParser`](packages/core/src/parse/examples/sjtu-jwc.ts) 专用解析器示例。
   - SQLite WAL 增量状态机：区分 3 日补查、7 日简报、14 天归档，支持内容实质变更重提、偏好版本冻结、超长正文 Map-Reduce 事实卡缓存与 Worker Pool 隔离。
   - 确定性引用闭环校验、`retryDigestGeneration` 零重抓重试，以及受限来源外发云模型前的知情同意门禁。
-  - `createTrackerEngine` 统一生命周期总控门面（非阻塞扫描、启动补查、优雅中止与全表退订）。
+  - `createTrackerEngine` 统一生命周期总控门面（非阻塞扫描、启动补查、优雅中止与全表退订），并支持 `parseWorkerMode: 'worker' | 'inline'` 兼容 ASAR 打包宿主。
+  - `@uni-watch/core/electron` 子路径导出宿主无关的沙箱临时分区渲染器 `createElectronPageRenderer`；`better-sqlite3` 作为 `peerDependencies` 供宿主复用单一原生二进制，并提供兼容 ESM 与 Node CJS `require` 的 `"default"` 导出。
 - **`@uni-watch/cli`**：
   - 独立命令行宿主 `uniwatch`，支持 `add`、`refresh`、`pref`、`status`、`show`、`retry` 命令及本机离线回放模式。
 - **`@uni-watch/dela-adapter`**：
-  - 面向 Dela v3 的独立 Apache-2.0 干净室适配包，桥接模型路由、白名单校园认证会话、临时沙箱 Electron 渲染器与通知中心数据格式。
+  - 面向 Dela v3 的仓内干净室 Apache-2.0 参考适配包，桥接模型路由、白名单校园认证会话与通知中心数据格式。
 - **`scripts/replay` & `fixtures/dev-replay`**：
   - 匿名页面录制器、可控故障注入本机 HTTP 回放服务器、8 站开发集核验与盲测评分脚本。
 - **开源工程配套**：
-  - Windows / Ubuntu × Node 22 / 24 GitHub Actions CI、Apache-2.0 许可证、安全策略、隐私说明与功能边界文档。
+  - Windows / Ubuntu × Node 22 / 24 GitHub Actions CI、基于 Tag 的 `@uni-watch/core` npm 发布工作流（`.github/workflows/release.yml`）、Dela 接入指南（`docs/DELA_INTEGRATION.md`）、Apache-2.0 许可证、安全策略、隐私说明与功能边界文档。

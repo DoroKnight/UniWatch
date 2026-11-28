@@ -73,33 +73,9 @@ export type DelaCampusRequestFn = (
   },
 ) => Promise<string>;
 
-export interface ElectronSessionLike {
-  clearStorageData(): Promise<void>;
-}
-
-export interface ElectronWebContentsLike {
-  executeJavaScript(code: string): Promise<unknown>;
-}
-
-export interface ElectronWindowLike {
-  readonly webContents: ElectronWebContentsLike;
-  loadURL(url: string): Promise<void>;
-  destroy(): void;
-}
-
-export interface ElectronRendererDeps {
-  createEphemeralSession(partition: string): Promise<ElectronSessionLike>;
-  createWindow(options: {
-    readonly show: false;
-    readonly webPreferences: {
-      readonly sandbox: true;
-      readonly contextIsolation: true;
-      readonly nodeIntegration: false;
-      readonly javascript: true;
-      readonly session: ElectronSessionLike;
-    };
-  }): Promise<ElectronWindowLike>;
-  readonly settleDelayMs?: number;
-  readonly timeoutMs?: number;
-  readonly maxBytes?: number;
-}
+export type {
+  ElectronRendererDeps,
+  ElectronSessionLike,
+  ElectronWebContentsLike,
+  ElectronWindowLike,
+} from '@uni-watch/core/electron';
