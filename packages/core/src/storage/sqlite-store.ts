@@ -296,11 +296,13 @@ export function readActiveDigest(
       brief: decayed.brief as unknown as JsonObject,
       fullMarkdown: decayed.fullMarkdown,
       citedMessageIds: decayed.citedMessageIds,
+      renderData: decayed.renderData,
     };
   }
   return {
     ...published, subscriptionId,
     brief: JSON.parse(brief) as JsonObject,
     citedMessageIds: JSON.parse(citations) as readonly string[],
+    ...(renderDataJson ? { renderData: JSON.parse(renderDataJson) as StoredDigestRenderData } : {}),
   };
 }

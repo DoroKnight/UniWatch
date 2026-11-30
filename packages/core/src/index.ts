@@ -35,6 +35,12 @@ export {
   type TextCompletionRequest,
 } from './digest/llm-model.ts';
 export type { DigestPrompt } from './digest/prompt-pack.ts';
+export type {
+  DraftItem,
+  StoredDigestRenderData,
+  StoredDigestRenderMaterial,
+  SummaryGroup,
+} from './digest/validator.ts';
 export {
   beginSubscription, failInitialScan, listTrackerSubscriptions, readTrackerStatus,
   recoverPendingGeneration, refreshTracker, retryTrackerDigest, runInitialScan,

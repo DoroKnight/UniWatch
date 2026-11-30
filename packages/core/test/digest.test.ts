@@ -525,3 +525,91 @@ test('filters non-digest alumni bio failures and static skipped channels from co
   expect(cleanActive?.fullMarkdown).not.toContain('## 本次未覆盖的范围');
   expect(cleanActive?.fullMarkdown).not.toContain('本轮抓取预算已用完');
 });
+
+test('readActiveDigest exposes persisted renderData and applies asOfUtc decay to renderData', async () => {
+  startScan(recent);
+  commitAcquisition(db, {
+    scanRunId: recent,
+    status: 'acquired',
+    finishedAt: anchor,
+    coverage: {},
+    materials: [
+      {
+        key: 'scholarship',
+        originalUrl: 'https://campus.example/cs/detail/scholarship',
+        payload: {
+          title: '本科生奖学金申请',
+          publishedAt: '2026-11-22',
+          publishedEvidence: 'detail:meta',
+          bodyText: '提交申请表。',
+          attachmentUrls: ['https://campus.example/cs/files/apply.pdf'],
+          sourceChannels: ['https://campus.example/cs/'],
+          contentScope: 'full_body',
+        },
+      },
+      {
+        key: 'summer',
+        originalUrl: 'https://campus.example/cs/detail/summer',
+        payload: {
+          title: '暑期学校预告',
+          publishedAt: '2026-11-20',
+          publishedEvidence: 'detail:meta',
+          bodyText: '具体申请方式另行公告。',
+          attachmentUrls: [],
+          sourceChannels: ['https://campus.example/cs/'],
+          contentScope: 'full_body',
+        },
+      },
+    ],
+  });
+  await runDigest({
+    id: 'mock',
+    generate: async () => ({
+      items: [
+        { id: 'M1', decision: 'included', focus: true, summary: '可提交奖学金申请。' },
+        { id: 'M2', decision: 'included', focus: false, summary: '暑期学校预告。' },
+      ],
+      groups: [{ title: '学生项目', summary: '奖学金与暑期项目汇总。', itemIds: ['M1', 'M2'] }],
+    }),
+  });
+
+  const active = readActiveDigest(db, site);
+  expect(active?.renderData?.groups).toHaveLength(1);
+  expect(active?.renderData?.materials.map((m) => ({
+    title: m.title,
+    publishedAt: m.publishedAt,
+    archiveOnly: m.archiveOnly,
+    decision: m.decision?.decision,
+    focus: m.decision?.focus,
+  }))).toEqual([
+    {
+      title: '本科生奖学金申请',
+      publishedAt: '2026-11-22',
+      archiveOnly: false,
+      decision: 'included',
+      focus: true,
+    },
+    {
+      title: '暑期学校预告',
+      publishedAt: '2026-11-20',
+      archiveOnly: false,
+      decision: 'included',
+      focus: false,
+    },
+  ]);
+
+  // As of 2026-11-28 (local Shanghai): 11-22 is 7d window (expanded), 11-20 is 8-14d archive.
+  const decayed = readActiveDigest(db, site, { asOfUtc: '2026-11-28T06:00:00Z' });
+  expect(decayed?.renderData?.materials).toEqual([
+    expect.objectContaining({
+      title: '本科生奖学金申请',
+      archiveOnly: false,
+      attachmentUrls: ['https://campus.example/cs/files/apply.pdf'],
+    }),
+    expect.objectContaining({
+      title: '暑期学校预告',
+      archiveOnly: true,
+      attachmentUrls: [],
+    }),
+  ]);
+});

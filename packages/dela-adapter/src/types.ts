@@ -1,3 +1,5 @@
+import type { StoredDigestRenderData } from '@uni-watch/core';
+
 export interface DelaLlmProviderView {
   readonly id: string;
   readonly name: string;
@@ -60,6 +62,7 @@ export interface DelaWebsiteBoardCard {
     readonly fullMarkdown: string;
     readonly citedMessageIds: readonly string[];
     readonly createdAt: string;
+    readonly renderData?: StoredDigestRenderData;
   } | null;
 }
 

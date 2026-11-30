@@ -2,6 +2,14 @@
 
 本文件记录 **UniWatch** 的重要版本变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.2.1] - 2026-11-30
+
+### 新增
+
+- **`@uni-watch/core`**：
+  - `readActiveDigest` 返回结果新增透传已持久化的结构化渲染数据 `renderData`（含 `asOfUtc` 衰减计算后的 `renderData`），便于宿主端直接按单条公告渲染卡片、变更明细、附件与归档列表。
+  - 从包入口导出 `StoredDigestRenderData`、`StoredDigestRenderMaterial`、`DraftItem` 与 `SummaryGroup` TypeScript 类型。
+
 ## [0.2.0] - 2026-11-30
 
 ### 新增

@@ -113,6 +113,7 @@ async function buildBoardCard(
           fullMarkdown: digest.fullMarkdown,
           citedMessageIds: digest.citedMessageIds,
           createdAt: digest.createdAt,
+          ...(digest.renderData ? { renderData: digest.renderData } : {}),
         }
       : null,
   };

@@ -500,6 +500,14 @@ test('getSiteCard exposes relatedSubSites for same-institution out-of-scope chan
     expect(card?.relatedSubSites).toEqual([
       { url: 'https://jwc.sjtu.edu.cn/', hostname: 'jwc.sjtu.edu.cn' },
     ]);
+    expect(card?.digest?.renderData?.materials).toEqual([
+      expect.objectContaining({
+        title: '学院通知',
+        publishedAt: '2026-11-24',
+        originalUrl: 'https://www.cs.sjtu.edu.cn/news/100.html',
+        archiveOnly: false,
+      }),
+    ]);
   } finally {
     await adapter.onAppBeforeQuit();
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
