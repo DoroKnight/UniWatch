@@ -173,3 +173,76 @@ test('createTrackerEngine respects parseWorkerMode inline and skips parsePool wo
     }
   }
 });
+
+test('createTrackerEngine defaults to zero-LLM deterministic mode and supports dynamic model switching', async () => {
+  const { dir, dbPath } = tempDbPath();
+  let fetchCount = 0;
+
+  const network = {
+    async resolveHost() { return [{ address: '93.184.216.34', family: 4 }]; },
+    async transport({ url }: { url: URL }) {
+      fetchCount += 1;
+      const html = url.pathname === '/list'
+        ? `<!doctype html><html><body><ul><li><a href="/info/301">无模型回退通知</a><span>2026-11-24</span></li></ul></body></html>`
+        : `<!doctype html><html><head><title>无模型回退通知</title></head><body><article><h1>无模型回退通知</h1><p>发布时间：2026-11-24</p><p>请同学们按时查看 <a href="https://campus.example/form">系统</a> 并提交申请。</p></article></body></html>`;
+      return {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+        body: (async function* () { yield Buffer.from(html, 'utf8'); })(),
+      };
+    },
+  };
+
+  let activeModel: DigestModel | undefined;
+  const engine = createTrackerEngine({
+    dbPath,
+    model: () => activeModel,
+    network,
+    authSessionResolver: {
+      cachePartition: 'campus-auth',
+      match: (url) => url.hostname === 'campus.example',
+      fetchWithSession: async ({ url }) => network.transport({ url }),
+    },
+    clock: () => Date.parse('2026-11-24T08:00:00Z'),
+    rateLimit: { maxConcurrencyPerHost: 2, minIntervalMsPerHost: 0 },
+  });
+
+  try {
+    const job = await engine.subscribe({
+      entryUrl: 'https://campus.example/list',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-11-24T08:00:00Z',
+    });
+    await engine.whenIdle();
+
+    const deterministicDigest = await engine.getActiveDigest(job.subscriptionId);
+    expect(deterministicDigest?.modelId).toBe('deterministic');
+    expect(deterministicDigest?.fullMarkdown).toContain('https://campus.example/info/301');
+    const fetchesAfterScan = fetchCount;
+
+    activeModel = {
+      id: 'mock-dynamic-llm',
+      isExternalCloud: false,
+      async generate({ items }) {
+        return {
+          items: items.map(({ id }) => ({ id, decision: 'included', summary: 'AI 已提炼重点。', focus: true })),
+        };
+      },
+    };
+    await engine.updatePreference(job.subscriptionId, '重点关注申请', { applyToCached: true });
+    const retried = await engine.retryDigestGeneration(job.subscriptionId);
+    expect(retried.status).toBe('ready');
+    expect(fetchCount).toBe(fetchesAfterScan);
+
+    const llmDigest = await engine.getActiveDigest(job.subscriptionId);
+    expect(llmDigest?.modelId).toBe('mock-dynamic-llm');
+    expect(llmDigest?.fullMarkdown).toContain('AI 已提炼重点。');
+  } finally {
+    await engine.pauseAndShutdown();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
+    } catch {
+      // Ignore transient Windows file locks on deleted WAL temp directories after db.close().
+    }
+  }
+});

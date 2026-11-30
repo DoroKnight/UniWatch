@@ -2,6 +2,15 @@
 
 本文件记录 **UniWatch** 的重要版本变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.2.0] - 2026-11-30
+
+### 新增
+
+- **`@uni-watch/core`**：
+  - 新增 `createDeterministicDigestModel` 零大模型回退实现：无需 API Key 即可完成采集、发布日核实、时间窗过滤、变更跟踪与可追溯摘要输出，且不会触发外部云端模型同意门禁。
+  - 新增 `createTextCompletionDigestModel` 通用文本补全模型工厂：内置 JSON 围栏剥离、提示词拼装与长文事实卡归一化，降低宿主适配代码量。
+  - `TrackerEngineOptions.model` 改为可选并支持函数式动态解析（`() => DigestModel | undefined`），未配置或返回空时自动回退至确定性模型。
+
 ## [0.1.0] - 2026-11-27
 
 首个开源预览版本（Public Preview），提供完整的高校官网追踪 SDK、CLI 宿主、Dela v3 干净室适配包及离线录制回放工具链。

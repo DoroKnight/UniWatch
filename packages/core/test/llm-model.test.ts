@@ -1,10 +1,13 @@
 import { expect, test } from 'vitest';
 import {
+  createDeterministicDigestModel,
   createGeminiModel,
   createModelFromEnv,
   createOpenAiCompatibleModel,
+  createTextCompletionDigestModel,
 } from '../src/digest/llm-model.ts';
-import type { DigestPrompt } from '../src/digest/prompt-pack.ts';
+import type { DigestMaterial, DigestPrompt } from '../src/digest/prompt-pack.ts';
+import { validateDigestDraftWithGroups } from '../src/digest/validator.ts';
 
 const samplePrompt: DigestPrompt = {
   instructions: 'Return JSON items.',
@@ -94,4 +97,119 @@ test('Gemini native adapter calls generateContent and createModelFromEnv selects
     .toBe('openai-compat:qwen-plus');
   expect(createModelFromEnv({ GEMINI_API_KEY: 'AIza-1', GEMINI_MODEL: 'gemini-2.5-pro' })?.id)
     .toBe('gemini:gemini-2.5-pro');
+});
+
+test('createDeterministicDigestModel sanitizes HTML/URLs, handles title_only, and passes validator', async () => {
+  const model = createDeterministicDigestModel();
+  expect(model.id).toBe('deterministic');
+  expect(model.isExternalCloud).toBe(false);
+  expect(model.extractFactCard).toBeUndefined();
+
+  const materials: DigestMaterial[] = [
+    {
+      id: 'M1',
+      title: '纯标题通知',
+      publishedAt: '2026-11-22',
+      effectiveAt: '2026-11-22',
+      bodyText: '',
+      contentScope: 'title_only',
+      originalUrl: 'https://campus.example/1.htm',
+      attachmentUrls: [],
+      isNew: true,
+      changes: [],
+      archiveOnly: false,
+      accessLevel: 'public',
+    },
+    {
+      id: 'M2',
+      title: '含链接与HTML正文通知',
+      publishedAt: '2026-11-22',
+      effectiveAt: '2026-11-22',
+      bodyText: '<p>请于2026年11月28日前通过 [报名系统](https://portal.example.edu.cn/apply) 或 https://campus.example/form 提交材料。第二句说明。</p>',
+      contentScope: 'full_body',
+      originalUrl: 'https://campus.example/2.htm',
+      attachmentUrls: [],
+      isNew: true,
+      changes: [],
+      archiveOnly: false,
+      accessLevel: 'authenticated',
+    },
+    {
+      id: 'M3',
+      title: '仅含裸链接正文通知',
+      publishedAt: '2026-11-22',
+      effectiveAt: '2026-11-22',
+      bodyText: 'https://campus.example/only-link',
+      contentScope: 'partial_body',
+      originalUrl: 'https://campus.example/3.htm',
+      attachmentUrls: [],
+      isNew: true,
+      changes: [],
+      archiveOnly: false,
+      accessLevel: 'public',
+    },
+  ];
+
+  const draft = await model.generate({
+    instructions: 'ignored',
+    preference: '奖学金',
+    window: { start: '2026-11-20', end: '2026-11-22' },
+    items: materials.map(({ id, title, publishedAt, bodyText, contentScope }) => ({
+      id,
+      title,
+      publishedAt,
+      bodyText,
+      contentScope,
+    })),
+  });
+
+  const validated = validateDigestDraftWithGroups(draft, materials);
+  expect(validated.decisions.get('M1')).toMatchObject({ decision: 'included', summary: '', focus: false });
+  expect(validated.decisions.get('M2')?.summary).toBe('请于2026年11月28日前通过 报名系统 或 提交材料。');
+  expect(validated.decisions.get('M3')?.summary).toBe('详见官方原文。');
+});
+
+test('createTextCompletionDigestModel resolves dynamic metadata, strips fences, extracts fact cards, and rejects non-JSON', async () => {
+  let providerId = 'ollama';
+  let external = false;
+  let callIndex = 0;
+
+  const model = createTextCompletionDigestModel({
+    id: () => `${providerId}:qwen2.5`,
+    isExternalCloud: () => external,
+    complete: async ({ jsonMode }) => {
+      expect(jsonMode).toBe(true);
+      callIndex += 1;
+      if (callIndex === 1) {
+        return '```json\n{"items":[{"id":"M1","decision":"included","summary":"已整理。","focus":false}]}\n```';
+      }
+      if (callIndex === 2) {
+        return '前缀说明 {"facts":{"deadline":"2026-11-30","ignored":123},"keyPoints":[" 按时提交 ", ""]} 尾注';
+      }
+      return 'plain text without json';
+    },
+  });
+
+  expect(model.id).toBe('ollama:qwen2.5');
+  expect(model.isExternalCloud).toBe(false);
+
+  providerId = 'deepseek';
+  external = true;
+  expect(model.id).toBe('deepseek:qwen2.5');
+  expect(model.isExternalCloud).toBe(true);
+
+  await expect(model.generate(samplePrompt)).resolves.toEqual({
+    items: [{ id: 'M1', decision: 'included', summary: '已整理。', focus: false }],
+  });
+  await expect(model.extractFactCard!({
+    title: '通知',
+    publishedAt: '2026-11-22',
+    chunkIndex: 0,
+    totalChunks: 1,
+    chunkText: '截止 2026-11-30',
+  })).resolves.toEqual({
+    facts: { deadline: '2026-11-30' },
+    keyPoints: ['按时提交'],
+  });
+  await expect(model.generate(samplePrompt)).rejects.toThrow('Model response did not contain valid JSON.');
 });

@@ -11,6 +11,7 @@ import {
   type HostRateLimiter,
 } from './acquire/scheduler.ts';
 import type { DigestGenerationResult, DigestModel } from './digest/generate-digest.ts';
+import { createDeterministicDigestModel } from './digest/llm-model.ts';
 import type { PageRenderer, PageRenderingOptions } from './parse/page-renderer.ts';
 import type { ParseWorkerMode } from './parse/parsed-acquisition.ts';
 import type { ParseWorkerPool } from './parse/parse-worker-pool.ts';
@@ -88,7 +89,7 @@ export interface TrackerEvents {
 
 export interface TrackerEngineOptions extends Omit<PageRenderingOptions, 'pageRenderer'> {
   readonly dbPath: string;
-  readonly model: DigestModel;
+  readonly model?: DigestModel | (() => DigestModel | undefined);
   readonly fetcher?: PageFetcher;
   readonly authSessionResolver?: AuthSessionResolver;
   readonly pageRenderer?: PageRenderer;
@@ -156,6 +157,7 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
     });
   const rateLimiter = options.hostRateLimiter ?? createHostRateLimiter();
   const siteParsers = options.siteParsers ?? createSiteParserRegistry();
+  const fallbackModel = createDeterministicDigestModel();
   const modelOverrides = new Map<string, DigestModel>();
   const activeScans = new Map<string, { controller: AbortController; done: Promise<void> }>();
   const listeners = new Map<keyof TrackerEvents, Set<(payload: never) => void>>();
@@ -173,8 +175,12 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
     }
   };
 
-  const modelFor = (subscriptionId: string): DigestModel =>
-    modelOverrides.get(subscriptionId) ?? options.model;
+  const modelFor = (subscriptionId: string): DigestModel => {
+    const override = modelOverrides.get(subscriptionId);
+    if (override) return override;
+    if (typeof options.model === 'function') return options.model() ?? fallbackModel;
+    return options.model ?? fallbackModel;
+  };
 
   const observeScanOutcome = (subscriptionId: string, scanRunId: string) => {
     if (closed) return;

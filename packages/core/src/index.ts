@@ -21,13 +21,18 @@ export {
   type DigestUpdatedEvent,
 } from './digest/generate-digest.ts';
 export {
+  createDeterministicDigestModel,
   createGeminiModel,
   createModelFromEnv,
   createOpenAiCompatibleModel,
+  createTextCompletionDigestModel,
   isLoopbackBaseUrl,
+  type DeterministicDigestModelOptions,
   type EnvModelConfig,
   type GeminiNativeModelOptions,
   type OpenAiCompatibleModelOptions,
+  type TextCompletionDigestModelOptions,
+  type TextCompletionRequest,
 } from './digest/llm-model.ts';
 export type { DigestPrompt } from './digest/prompt-pack.ts';
 export {
