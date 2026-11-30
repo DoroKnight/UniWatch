@@ -20,7 +20,6 @@ jobs:
       - uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
-          registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
       - uses: pnpm/action-setup@v6.1.1
       - run: pnpm install --frozen-lockfile
@@ -37,7 +36,6 @@ jobs:
             exit 1
           fi
       - name: Publish @uni-watch/core to npm
-        # Supports npm Trusted Publishing (OIDC via id-token: write) or NPM_TOKEN secret.
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: pnpm --filter @uni-watch/core publish --provenance --access public --no-git-checks
+        # Uses npm Trusted Publishing (OIDC via id-token: write) with Node 24's npm >= 11.5.1.
+        working-directory: packages/core
+        run: npm publish --provenance --access public
