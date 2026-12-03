@@ -34,12 +34,12 @@ jobs:
       - run: pnpm test:integration
       - run: >-
           pnpm --filter @uni-watch/core exec node --input-type=module -e
-          "import { createTrackerEngine, openTrackerDatabase } from '@uni-watch/core'; import { createElectronPageRenderer } from '@uni-watch/core/electron'; if (typeof createTrackerEngine !== 'function' || typeof openTrackerDatabase !== 'function' || typeof createElectronPageRenderer !== 'function') process.exit(1)"
+          "import { createTrackerEngine, normalizePollingPolicy, openTrackerDatabase } from '@uni-watch/core'; import { bindElectronPowerMonitor, createElectronPageRenderer } from '@uni-watch/core/electron'; if (typeof createTrackerEngine !== 'function' || typeof normalizePollingPolicy !== 'function' || typeof openTrackerDatabase !== 'function' || typeof createElectronPageRenderer !== 'function' || typeof bindElectronPowerMonitor !== 'function') process.exit(1)"
       - run: >-
           pnpm --filter @uni-watch/core exec node -e
-          "const core = require('@uni-watch/core'); const electron = require('@uni-watch/core/electron'); if (typeof core.createTrackerEngine !== 'function' || typeof electron.createElectronPageRenderer !== 'function') process.exit(1)"
+          "const core = require('@uni-watch/core'); const electron = require('@uni-watch/core/electron'); if (typeof core.createTrackerEngine !== 'function' || typeof core.normalizePollingPolicy !== 'function' || typeof electron.createElectronPageRenderer !== 'function' || typeof electron.bindElectronPowerMonitor !== 'function') process.exit(1)"
       - run: pnpm --filter @uni-watch/core pack --dry-run
       - run: >-
           pnpm --filter @uni-watch/dela-adapter exec node --input-type=module -e
-          "import { createDelaWebsiteAdapter } from '@uni-watch/dela-adapter'; if (typeof createDelaWebsiteAdapter !== 'function') process.exit(1)"
+          "import { bindElectronPowerMonitor, createDelaWebsiteAdapter } from '@uni-watch/dela-adapter'; if (typeof createDelaWebsiteAdapter !== 'function' || typeof bindElectronPowerMonitor !== 'function') process.exit(1)"
       - run: node packages/cli/dist/index.js --help

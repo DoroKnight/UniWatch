@@ -7,12 +7,12 @@
 | 路径 | 职责 |
 | --- | --- |
 | [`packages/core/`](../packages/core) | TypeScript SDK。包含 `scope`、`acquire`、`parse`、`storage`、`digest` 与 `createTrackerEngine` 门面，对外入口为 `@uni-watch/core`。 |
-| [`packages/cli/`](../packages/cli) | SDK 的命令行宿主，提供 `uniwatch` 命令及本机回放接入。 |
+| [`packages/cli/`](../packages/cli) | SDK 的命令行宿主，提供 `uniwatch` 单次命令、`serve --stdio` JSON-RPC 2.0 桥接及本机回放接入。 |
 | [`packages/dela-adapter/`](../packages/dela-adapter) | 面向 Dela v3 的干净室 Apache-2.0 薄适配包（`@uni-watch/dela-adapter`），零 Electron/GPL 硬依赖。 |
 | [`scripts/replay/`](../scripts/replay) | 开发工具。包括录制、可控 HTTP 回放、进程内回放和封存评分。 |
 | [`fixtures/dev-replay/`](../fixtures/dev-replay) | 回放数据。`synthetic/` 可从 Git 检出，`sites/` 保存开发集清单和本地响应。 |
 | [`docs/`](.) | [架构设计](ARCHITECTURE.md)、[产品目标设计](PRODUCT_DESIGN.md)、[隐私说明](PRIVACY.md)、[功能边界](WHAT_WE_NOT_DO.md)、开发指南以及[依赖选型记录](m0-selection.md)。 |
-| [`.github/`](../.github) | Issue 和 PR 模板，以及 Windows、Ubuntu 的持续集成。 |
+| [`.github/`](../.github) | Issue 和 PR 模板，以及 Windows / Ubuntu × Node 22/24 与 macOS × Node 24 的持续集成。 |
 
 新增采集与解析行为时，从现有 SDK 接口和 SDK 测试进入。CLI 通过 `@uni-watch/core` 调用其公开接口。回放工具只在开发与验收时运行，生产 SDK 可注入自己的抓取、模型和渲染实现。
 
@@ -40,7 +40,7 @@ pnpm test:cli
 
 在干净检出中，Vitest 会把需要真实网页正文的用例标为跳过。准备完整开发集以后，用 `pnpm test` 和 `pnpm verify:dev-set` 共同覆盖真实样本的解析行为及录制完整性。回放和 CLI 集成测试需要绑定本机回环端口。
 
-GitHub Actions 在 Windows 和 Ubuntu 上验证 Node 22/24 构建与默认测试，并检查 SDK 包入口与 CLI 帮助。[CI 工作流](../.github/workflows/ci.yml)
+GitHub Actions 在 Windows 与 Ubuntu（Node 22/24）以及 macOS（Node 24）上验证构建与分层测试，并检查 SDK 包入口、适配器导出与 CLI 帮助。[CI 工作流](../.github/workflows/ci.yml)
 
 ## 回放资料与盲测
 

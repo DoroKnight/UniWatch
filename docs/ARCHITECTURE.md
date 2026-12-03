@@ -8,8 +8,8 @@ UniWatch 采用**五层解耦、核心零宿主依赖**的 pnpm Monorepo 架构�
 flowchart LR
   Host["宿主应用 (@uni-watch/cli / @uni-watch/dela-adapter)"] --> Engine["TrackerEngine (engine.ts / tracker.ts)"]
   Engine --> Scope["1. 边界与规范化 (scope/site-scope.ts)"]
-  Engine --> Acquire["2. 受控采集与限速 (acquire/fetcher.ts, scheduler.ts)"]
-  Acquire --> Parse["3. 解析与日期核实 (parse/list-parser.ts, detail-parser.ts, worker-pool)"]
+  Engine --> Acquire["2. 受控采集、限速与周期轮询 (acquire/fetcher.ts, scheduler.ts, polling-scheduler.ts)"]
+  Acquire --> Parse["3. 解析与日期核实 (parse/list-parser.ts, parse/list/*, detail-parser.ts, worker-pool)"]
   Parse --> Storage["4. SQLite WAL 状态机 (storage/sqlite-store.ts, messages.ts)"]
   Storage --> Digest["5. 摘要生成与闭环校验 (digest/prompt-pack.ts, generate-digest.ts, validator.ts)"]
   Acquire -. "空壳升级" .-> Renderer["宿主隔离 PageRenderer"]
@@ -21,8 +21,8 @@ flowchart LR
 
 | 包 / 模块 | 路径 | 职责说明 |
 | :--- | :--- | :--- |
-| **`@uni-watch/core`** | `packages/core/src/` | 核心引擎（唯一对外 npm 发布包）。对外入口由 `index.ts`（`createTrackerEngine`）与 `electron.ts`（`@uni-watch/core/electron` 通用沙箱渲染器）暴露，`better-sqlite3` 作为 `peerDependencies` 由宿主提供，内部按 `scope/`、`acquire/`、`parse/`、`storage/`、`digest/` 分层。 |
-| **`@uni-watch/cli`** | `packages/cli/src/` | 最小命令行宿主（`add` / `status` / `refresh` / `retry` / `show`），支持前台取消、后台扫描与本地回放演示。 |
+| **`@uni-watch/core`** | `packages/core/src/` | 核心引擎（唯一对外 npm 发布包）。对外入口由 `index.ts`（`createTrackerEngine` 与轮询策略工具）及 `electron.ts`（`@uni-watch/core/electron`：`createElectronPageRenderer` 与 `bindElectronPowerMonitor`）暴露，`better-sqlite3` 作为 `peerDependencies` 由宿主提供，内部按 `scope/`、`acquire/`、`parse/`、`storage/`、`digest/` 分层。 |
+| **`@uni-watch/cli`** | `packages/cli/src/` | 命令行宿主（`add` / `list` / `status` / `refresh` / `pref` / `consent` / `retry` / `show` / `remove` / `serve --stdio`），支持前台取消、后台扫描、本地回放及 JSON-RPC 2.0 按行 JSON 长驻桥接。 |
 | **`@uni-watch/dela-adapter`** | `packages/dela-adapter/src/` | 仓内私有参考适配层（干净室 Apache-2.0），演示如何以纯 TypeScript 结构契约对接 Dela 用户模型路由、校园会话与通知中心；生产环境按 [Dela 接入指南](DELA_INTEGRATION.md) 由 Dela 直接依赖 `@uni-watch/core` 接入。 |
 | **`scripts/replay`** | `scripts/replay/src/` | 网页录制器、本机离线 HTTP 回放服务（支持慢响应/超时/更新版本注入）、开发集核验与跨校留出集评分器（`seal` / `predict` / `score`）。 |
 
@@ -39,3 +39,6 @@ flowchart LR
    - 每次动态渲染创建全新非持久临时分区 `uniwatch-render-<uuid>`（绝不复用宿主持久化认证分区），强制开启 `sandbox: true`、`contextIsolation: true`、`nodeIntegration: false`，并在超时、取消或完成后强制销毁窗口并清空临时存储。
 4. **三层可追溯与原子发布（`digest/validator.ts`、`storage/sqlite-store.ts`）**：
    - 模型只输出材料短 ID（`M1`、`M2`...）与裁定；框架校验引用闭环并由确定性代码渲染统计数字、原文链接与 8–14 天历史归档，单事务提交并切换 `active_digest_id`。
+5. **内置周期轮询与安全边界（`acquire/polling-scheduler.ts`、`electron.ts`）**：
+   - 默认关闭（`enabled: false`），默认间隔 30 分钟、硬性最小下限 5 分钟、最大退避上限 6 小时（采用 Bounded Full Jitter 指数退避）并受 `maxConcurrentPolls` 并发门控约束。
+   - 当扫描遇到 `auth_required` 或 `consent_required` 时自动暂停对应订阅并推送 `polling.paused`，待手动刷新成功或授予外部模型知情同意后自动恢复；支持通过 `bindElectronPowerMonitor` 接入系统休眠中止与唤醒追赶重扫。
