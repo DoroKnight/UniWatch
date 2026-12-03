@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import {
+  bindElectronPowerMonitor,
   createDelaCampusAuthResolver,
   createDelaLlmModelAdapter,
   createDelaWebsiteAdapter,
@@ -715,6 +716,87 @@ test('createDelaWebsiteAdapter wires polling policy, powerMonitor hooks, and tel
     expect(listeners.suspend).toHaveLength(0);
     expect(listeners.resume).toHaveLength(0);
     vi.useRealTimers();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
+  }
+});
+
+test('createDelaWebsiteAdapter supports parseWorkerMode, dynamic resolveModel fallback, and onScanStarted', async () => {
+  expect(typeof bindElectronPowerMonitor).toBe('function');
+  const { dir, dbPath } = tempDbPath();
+  let useRouterModel = false;
+  const startedTriggers: string[] = [];
+  const completedStatuses: string[] = [];
+  const pages: Record<string, string> = {
+    'https://www.cs.sjtu.edu.cn/news.html': `<!doctype html><html><body><main><ul>
+      <li><a href="/news/301.html">研究生学术沙龙通知</a><span>2026-12-02</span></li>
+    </ul></main></body></html>`,
+    'https://www.cs.sjtu.edu.cn/news/301.html': '<article><h1>研究生学术沙龙通知</h1><p>发布日期：2026-12-02</p><p>欢迎各位同学参加。</p></article>',
+  };
+
+  const adapter = createDelaWebsiteAdapter({
+    dbPath,
+    parseWorkerMode: 'inline',
+    autoRefreshOnStart: false,
+    router: {
+      async complete(req) {
+        const parsed = JSON.parse(req.user) as { items: Array<{ id: string }> };
+        return JSON.stringify({
+          items: parsed.items.map(({ id }) => ({ id, decision: 'included', summary: '动态切换后的摘要。', focus: true })),
+        });
+      },
+    },
+    resolveModel: () =>
+      useRouterModel
+        ? {
+            provider: {
+              id: 'local',
+              name: 'Local',
+              baseUrl: 'http://127.0.0.1:11434/v1',
+              models: ['qwen2.5:7b'],
+              enabled: true,
+            },
+            modelId: 'qwen2.5:7b',
+          }
+        : undefined,
+    onScanStarted(evt) {
+      startedTriggers.push(evt.trigger);
+    },
+    onScanCompleted(evt) {
+      completedStatuses.push(evt.status);
+    },
+    network: {
+      async resolveHost() { return [{ address: '93.184.216.34', family: 4 }]; },
+      async transport({ url }) {
+        const body = pages[url.href];
+        return body
+          ? { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: (async function* () { yield Buffer.from(body, 'utf8'); })() }
+          : { status: 404, headers: {} };
+      },
+    },
+    rateLimit: { maxConcurrencyPerHost: 2, minIntervalMsPerHost: 0 },
+  });
+
+  try {
+    const job = await adapter.addSite({
+      entryUrl: 'https://www.cs.sjtu.edu.cn/news.html',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-12-02T08:00:00Z',
+    });
+    await adapter.whenIdle();
+    const firstCard = await adapter.getSiteCard(job.subscriptionId);
+    expect(firstCard?.digest?.modelId).toBe('deterministic');
+    expect(startedTriggers).toEqual(['initial']);
+    expect(completedStatuses).toEqual(['acquired']);
+
+    useRouterModel = true;
+    await adapter.refreshSite(job.subscriptionId, '2026-12-03T08:00:00Z');
+    await adapter.whenIdle();
+    const refreshedCard = await adapter.getSiteCard(job.subscriptionId);
+    expect(refreshedCard?.digest?.modelId).toBe('local:qwen2.5:7b');
+    expect(startedTriggers).toEqual(['initial', 'manual']);
+    expect(completedStatuses).toEqual(['acquired', 'acquired']);
+  } finally {
+    await adapter.onAppBeforeQuit();
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
   }
 });

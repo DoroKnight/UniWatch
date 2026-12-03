@@ -7,6 +7,7 @@ import {
   type FetcherNetworkSeam,
   type HostRateLimit,
   type PageFetcher,
+  type ParseWorkerMode,
   type PollingPolicy,
   type ReadActiveDigestOptions,
   type SiteParserPlugin,
@@ -30,10 +31,15 @@ import type {
 
 export interface DelaWebsiteAdapterDeps {
   readonly dbPath: string;
-  readonly router: DelaLlmRouter;
+  readonly router?: DelaLlmRouter;
   readonly defaultProvider?: DelaLlmProviderView;
-  readonly defaultModelId: string;
+  readonly defaultModelId?: string;
   readonly defaultModelIsExternalCloud?: boolean;
+  readonly resolveModel?: () => {
+    readonly provider?: DelaLlmProviderView;
+    readonly modelId: string;
+    readonly isExternalCloud?: boolean;
+  } | undefined;
   readonly campusAuth?: {
     readonly allowedDomains: readonly string[];
     readonly request: DelaCampusRequestFn;
@@ -48,6 +54,7 @@ export interface DelaWebsiteAdapterDeps {
   readonly rateLimit?: HostRateLimit;
   readonly requestTimeoutMs?: number;
   readonly allowExternalDetails?: boolean;
+  readonly parseWorkerMode?: ParseWorkerMode;
   readonly autoRefreshOnStart?: boolean;
   readonly polling?: PollingPolicy;
   readonly powerMonitor?: ElectronPowerMonitorLike;
@@ -56,6 +63,7 @@ export interface DelaWebsiteAdapterDeps {
   readonly onBoardChanged?: (subscriptionId: string) => void;
   readonly onAuthRequired?: (event: { readonly subscriptionId: string; readonly urls: readonly string[] }) => void;
   readonly onConsentRequired?: (event: { readonly subscriptionId: string; readonly scanRunId: string }) => void;
+  readonly onScanStarted?: (event: TrackerEvents['scan.started']) => void;
   readonly onScanCompleted?: (event: TrackerEvents['scan.completed']) => void;
   readonly onPollingPaused?: (event: TrackerEvents['polling.paused']) => void;
   readonly onPollingResumed?: (event: TrackerEvents['polling.resumed']) => void;
@@ -130,16 +138,33 @@ async function buildBoardCard(
 
 /** Clean-room Dela v3 host adapter bridging notification board, user LLM router, campus session, and Electron renderer. */
 export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
-  const defaultModel = createDelaLlmModelAdapter({
-    provider: deps.defaultProvider,
-    modelId: deps.defaultModelId,
-    router: deps.router,
-    isExternalCloud: deps.defaultModelIsExternalCloud,
-  });
+  const staticDefaultModel =
+    deps.router && deps.defaultModelId
+      ? createDelaLlmModelAdapter({
+          provider: deps.defaultProvider,
+          modelId: deps.defaultModelId,
+          router: deps.router,
+          isExternalCloud: deps.defaultModelIsExternalCloud,
+        })
+      : undefined;
 
   const engine = createTrackerEngine({
     dbPath: deps.dbPath,
-    model: defaultModel,
+    model: () => {
+      if (deps.resolveModel) {
+        if (!deps.router) return undefined;
+        const resolved = deps.resolveModel();
+        return resolved
+          ? createDelaLlmModelAdapter({
+              provider: resolved.provider,
+              modelId: resolved.modelId,
+              router: deps.router,
+              isExternalCloud: resolved.isExternalCloud,
+            })
+          : undefined;
+      }
+      return staticDefaultModel;
+    },
     fetcher: deps.fetcher,
     authSessionResolver: deps.campusAuth ? createDelaCampusAuthResolver(deps.campusAuth) : undefined,
     pageRenderer: deps.electronRenderer ? createElectronPageRenderer(deps.electronRenderer) : undefined,
@@ -148,6 +173,7 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
     rateLimit: deps.rateLimit,
     requestTimeoutMs: deps.requestTimeoutMs,
     allowExternalDetails: deps.allowExternalDetails,
+    parseWorkerMode: deps.parseWorkerMode,
     autoRefreshOnStart: deps.autoRefreshOnStart,
     polling: deps.polling,
     clock: deps.clock,
@@ -161,6 +187,7 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
   engine.on('auth.expired', ({ subscriptionId, urls }) => deps.onAuthRequired?.({ subscriptionId, urls }));
   engine.on('consent.required', ({ subscriptionId, scanRunId }) =>
     deps.onConsentRequired?.({ subscriptionId, scanRunId }));
+  engine.on('scan.started', (event) => deps.onScanStarted?.(event));
   engine.on('scan.completed', (event) => deps.onScanCompleted?.(event));
   engine.on('polling.paused', (event) => deps.onPollingPaused?.(event));
   engine.on('polling.resumed', (event) => deps.onPollingResumed?.(event));
@@ -190,7 +217,7 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
         preference: input.preference,
         siteTimezone: input.siteTimezone,
         scanAnchorUtc: input.scanAnchorUtc,
-        ...(input.modelId
+        ...(input.modelId && deps.router
           ? {
               model: createDelaLlmModelAdapter({
                 provider: input.provider ?? deps.defaultProvider,
@@ -207,8 +234,11 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
     setModel: (
       subscriptionId: string,
       input: { provider?: DelaLlmProviderView; modelId: string; isExternalCloud?: boolean },
-    ) =>
-      engine.setModelConfig(
+    ) => {
+      if (!deps.router) {
+        throw new Error('A Dela LLM router is required to configure a custom model.');
+      }
+      return engine.setModelConfig(
         subscriptionId,
         createDelaLlmModelAdapter({
           provider: input.provider ?? deps.defaultProvider,
@@ -216,7 +246,8 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
           router: deps.router,
           isExternalCloud: input.isExternalCloud,
         }),
-      ),
+      );
+    },
     refreshSite: (subscriptionId: string, anchorUtc?: string) =>
       engine.requestRefresh(subscriptionId, { trigger: 'manual', scanAnchorUtc: anchorUtc }),
     retryModel: (subscriptionId: string): Promise<DigestGenerationResult> =>

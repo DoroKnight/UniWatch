@@ -16,7 +16,7 @@
 ```json
 {
   "dependencies": {
-    "@uni-watch/core": "0.3.0"
+    "@uni-watch/core": "0.3.1"
   }
 }
 ```
@@ -27,7 +27,7 @@ Dela 使用 pnpm 12 并启用了包冷却期校验，需将已发布的版本加
 
 ```yaml
 minimumReleaseAgeExclude:
-  - '@uni-watch/core@0.3.0'
+  - '@uni-watch/core@0.3.1'
 ```
 
 ### 2.3 `vite.main.config.ts`
@@ -78,6 +78,8 @@ const engine = createTrackerEngine({
 });
 
 const unbindPowerMonitor = bindElectronPowerMonitor(powerMonitor, engine);
+// 建议同时订阅 scan.completed，保证无实质变更或部分成功刷新后卡片状态从 scanning 复位：
+// engine.on('scan.completed', () => void broadcastList());
 // app.on('before-quit', async () => { unbindPowerMonitor(); await engine.pauseAndShutdown(); });
 ```
 

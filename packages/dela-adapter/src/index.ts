@@ -1,6 +1,12 @@
 export { createDelaCampusAuthResolver, type DelaCampusAuthOptions } from './campus-auth.ts';
-export { createElectronPageRenderer } from './electron-renderer.ts';
+export { bindElectronPowerMonitor, createElectronPageRenderer } from './electron-renderer.ts';
 export { createDelaLlmModelAdapter, type DelaLlmModelAdapterOptions } from './llm-adapter.ts';
+export type {
+  PollingPauseReason,
+  PollingPolicy,
+  PollingSchedulerStatus,
+  SubscriptionPollingState,
+} from '@uni-watch/core';
 export {
   createDelaWebsiteAdapter,
   type AddDelaSiteInput,

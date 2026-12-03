@@ -1,1 +1,4 @@
-export { createElectronPageRenderer } from '@uni-watch/core/electron';
+export {
+  bindElectronPowerMonitor,
+  createElectronPageRenderer,
+} from '@uni-watch/core/electron';

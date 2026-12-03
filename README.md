@@ -23,7 +23,7 @@ _One URL in. Verifiable, source-grounded campus updates out._
 ---
 
 > [!IMPORTANT]
-> **UniWatch (`v0.1.0` Public Preview)** 是一个面向开发者的**无头高校官网追踪引擎（SDK + CLI + 宿主适配层）**，而非独立桌面 GUI 软件。
+> **UniWatch (`v0.3.1`)** 是一个面向开发者的**无头高校官网追踪引擎（SDK + CLI + 宿主适配层）**，而非独立桌面 GUI 软件。
 >
 > 框架采用**本地优先**架构：所有数据默认保存在本机 SQLite，零遥测上报；联网请求仅流向你订阅的官网域名与你指定的模型端点。完整数据边界见 [隐私说明](docs/PRIVACY.md) 与 [安全策略](SECURITY.md)。
 
@@ -132,8 +132,9 @@ pnpm test:cli
 | 命令 | 用途 |
 | :--- | :--- |
 | `pnpm build` | 编译 `@uni-watch/core`、`@uni-watch/cli`、`@uni-watch/dela-adapter` 与回放工具 |
-| `pnpm test` | 运行全部 Vitest 单元测试与合成离线回放（本地存在真实录制件时自动运行回归） |
-| `pnpm test:cli` | 使用构建后的 CLI 与本机回放服务核验后台扫描、重试与事实变更刷新 |
+| `pnpm test` | 依次运行 `pnpm test:unit` 与 `pnpm test:integration` |
+| `pnpm test:unit` | 运行 Vitest `unit` 单元测试与离线夹具检查（无需绑定回环端口） |
+| `pnpm test:integration` | 运行 Dela 适配集成测试、本地 HTTP 回放与已构建 CLI 进程（含 `serve --stdio`）测试 |
 | `pnpm verify:dev-set` | 严格核验本地 8 站开发集的栏目清单、三日真值、HTTP 状态与原始字节 |
 
 ### 2. CLI 体验（真实模型或离线回放）
@@ -143,6 +144,8 @@ pnpm test:cli
 ```sh
 node packages/cli/dist/index.js add https://news.example.edu.cn/ --pref "重点关注奖学金与选课通知" --foreground --live-model
 node packages/cli/dist/index.js show <subscription-id>
+# 长驻 JSON-RPC 2.0 按行 JSON 桥接模式（支持非 Node 宿主集成）：
+node packages/cli/dist/index.js serve --stdio --poll --db .local/uniwatch.sqlite
 ```
 
 无需外部网络与 API Key，也可用仓库内置合成对抗站点在两个终端完整体验首扫、429 零重抓重试与截止日变更检测：
@@ -179,6 +182,10 @@ const engine = createTrackerEngine({
     model: 'qwen2.5:7b',
   }),
 });
+
+// 可选：启用内置周期轮询（默认关闭、默认 30 分钟、最小 5 分钟、最大退避 6 小时）与 Electron 电源绑定：
+// engine.configurePolling({ enabled: true });
+// bindElectronPowerMonitor(powerMonitor, engine);
 
 // 可选：为特定稳定站点注册纯函数专用解析器（默认使用内置通用解析器）
 engine.registerSiteParser(sjtuJwcParser);
@@ -220,7 +227,7 @@ const adapter = createDelaWebsiteAdapter({
 
 ## 当前状态与能力边界
 
-- **当前验证覆盖**：仓库内置 30 个测试文件（236 项自动化测试）、合成对抗站点、CLI 集成测试与 8 站本地开发集验证；通用解析器已结合多轮跨校离线回放持续迭代，并保持对长尾非标模板的定期补全（严格零重叠盲测仍在持续收口中）。
+- **当前验证覆盖**：仓库内置 35 个 Vitest 单元测试文件（275 项用例）、1 个 Vitest 集成测试文件、11 条夹具测试、3 条回放集成测试、3 条 CLI 进程测试与 8 站本地开发集核验；在完成解析器模块化拆分后，最新一轮 16 站零重叠在线独立首盲验证（`r16`，覆盖 16 所全新高校与 7 套模板族）正式通过（`passed = true`，静态召回 99.00%、动态召回 100.00%、误收 0.00%）。
 - **边界说明**：UniWatch 不做验证码破解、反爬绕过或中心化爬虫托管；遇到需验证码下载的附件（如部分教务处附件）或不支持的复杂页面时，统一保留官方原文与附件入口链接。更多说明见 [功能边界与非目标](docs/WHAT_WE_NOT_DO.md)。
 
 ## 文档

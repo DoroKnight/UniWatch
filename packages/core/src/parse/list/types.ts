@@ -6,8 +6,7 @@ import { tryResolveScopedUrl } from '../html-text.ts';
 export type CheerioDoc = ReturnType<typeof load>;
 export type CheerioSelection = ReturnType<CheerioDoc>;
 export type CheerioNode = Parameters<CheerioDoc>[0];
-const _elementProbe = (doc: CheerioDoc) => doc('a').toArray();
-export type DomElement = ReturnType<typeof _elementProbe>[number];
+export type DomElement = ReturnType<CheerioSelection['find']>[number];
 export type LinkParent = NonNullable<DomElement['parent']>;
 
 export interface ParsedListItem {

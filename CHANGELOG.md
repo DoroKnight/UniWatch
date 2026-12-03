@@ -2,6 +2,15 @@
 
 本文件记录 **UniWatch** 的重要版本变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.3.1] - 2026-12-03
+
+### 修复与优化
+
+- **`@uni-watch/core`**：
+  - 修复 `packages/core/src/parse/list/types.ts` 中 `_elementProbe` 在干净 pnpm 商店结构下触发 TypeScript `TS2883`（声明文件引用私有 `.pnpm/domhandler` 路径）导致 GitHub Actions 构建与发版失败的问题，改为零运行时的纯类型别名推导 `DomElement`。
+- **`@uni-watch/dela-adapter`**：
+  - 对齐 Dela v3.2 生产宿主需求：透传 `parseWorkerMode`、支持动态 `resolveModel` 切换与零大模型确定性回退、`onScanStarted` 回调，并导出 `bindElectronPowerMonitor` 与轮询策略类型。
+
 ## [0.3.0] - 2026-12-03
 
 ### 新增
