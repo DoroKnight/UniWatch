@@ -1,5 +1,9 @@
 import { expect, test } from 'vitest';
-import { createElectronPageRenderer } from '@uni-watch/core/electron';
+import {
+  bindElectronPowerMonitor,
+  createElectronPageRenderer,
+  type ElectronPowerMonitorLike,
+} from '@uni-watch/core/electron';
 
 test('createElectronPageRenderer allocates isolated ephemeral partition, enforces sandbox, and cleans up on success', async () => {
   const createdPartitions: string[] = [];
@@ -300,4 +304,56 @@ test('createElectronPageRenderer cleans up pre-aborted signals, setup failures, 
   await new Promise((resolve) => setTimeout(resolve, 10));
   expect(destroyed).toBe(3);
   expect(cleared).toBe(5);
+});
+
+test('bindElectronPowerMonitor forwards suspend/resume and unbinds cleanly', () => {
+  const createEmitter = (withOff: boolean) => {
+    const listeners: Record<'suspend' | 'resume', Array<() => void>> = {
+      suspend: [],
+      resume: [],
+    };
+    const monitor: ElectronPowerMonitorLike = {
+      on(event, fn) {
+        listeners[event].push(fn);
+      },
+      ...(withOff
+        ? {
+            off(event, fn) {
+              listeners[event] = listeners[event].filter((item) => item !== fn);
+            },
+          }
+        : {
+            removeListener(event, fn) {
+              listeners[event] = listeners[event].filter((item) => item !== fn);
+            },
+          }),
+    };
+    return { listeners, monitor };
+  };
+
+  for (const withOff of [true, false]) {
+    const { listeners, monitor } = createEmitter(withOff);
+    let suspends = 0;
+    let resumes = 0;
+    const unbind = bindElectronPowerMonitor(monitor, {
+      notifyPowerSuspend() {
+        suspends += 1;
+      },
+      notifyPowerResume() {
+        resumes += 1;
+      },
+    });
+
+    expect(listeners.suspend).toHaveLength(1);
+    expect(listeners.resume).toHaveLength(1);
+    listeners.suspend[0]?.();
+    listeners.resume[0]?.();
+    expect(suspends).toBe(1);
+    expect(resumes).toBe(1);
+
+    unbind();
+    unbind();
+    expect(listeners.suspend).toHaveLength(0);
+    expect(listeners.resume).toHaveLength(0);
+  }
 });

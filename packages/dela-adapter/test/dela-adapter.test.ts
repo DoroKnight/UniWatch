@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import {
   createDelaCampusAuthResolver,
   createDelaLlmModelAdapter,
@@ -618,4 +618,103 @@ test('createDelaCampusAuthResolver and createDelaLlmModelAdapter cover abort sig
     router: { async complete() { return '{}'; } },
   });
   expect(forcedLocal.isExternalCloud).toBe(false);
+});
+
+test('createDelaWebsiteAdapter wires polling policy, powerMonitor hooks, and telemetry callbacks', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-03T08:00:00Z'));
+  const { dir, dbPath } = tempDbPath();
+  const listeners: Record<'suspend' | 'resume', Array<() => void>> = { suspend: [], resume: [] };
+  const scanTriggers: string[] = [];
+  const pausedReasons: string[] = [];
+  const resumedIds: string[] = [];
+
+  const pages: Record<string, string> = {
+    'https://www.cs.sjtu.edu.cn/news.html': `<!doctype html><html><body><main><ul>
+      <li><a href="/news/200.html">学期选课通知</a><span>2026-12-02</span></li>
+    </ul></main></body></html>`,
+    'https://www.cs.sjtu.edu.cn/news/200.html': '<article><h1>学期选课通知</h1><p>发布日期：2026-12-02</p><p>请按时选课。</p></article>',
+  };
+
+  const adapter = createDelaWebsiteAdapter({
+    dbPath,
+    defaultModelId: 'qwen2.5:7b',
+    defaultModelIsExternalCloud: false,
+    autoRefreshOnStart: false,
+    polling: { enabled: true, intervalMs: 60_000 },
+    powerMonitor: {
+      on(event, fn) {
+        listeners[event].push(fn);
+      },
+      off(event, fn) {
+        listeners[event] = listeners[event].filter((item) => item !== fn);
+      },
+    },
+    onScanCompleted(evt) {
+      scanTriggers.push(evt.trigger);
+    },
+    onPollingPaused(evt) {
+      pausedReasons.push(evt.reason);
+    },
+    onPollingResumed(evt) {
+      resumedIds.push(evt.subscriptionId);
+    },
+    network: {
+      async resolveHost() { return [{ address: '93.184.216.34', family: 4 }]; },
+      async transport({ url }) {
+        const body = pages[url.href];
+        return body
+          ? { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: (async function* () { yield Buffer.from(body, 'utf8'); })() }
+          : { status: 404, headers: {} };
+      },
+    },
+    rateLimit: { maxConcurrencyPerHost: 2, minIntervalMsPerHost: 0 },
+    router: {
+      async complete(req) {
+        const parsed = JSON.parse(req.user) as { items: Array<{ id: string }> };
+        return JSON.stringify({
+          items: parsed.items.map(({ id }) => ({ id, decision: 'included', summary: '选课通知。', focus: false })),
+        });
+      },
+    },
+  });
+
+  try {
+    expect(listeners.suspend).toHaveLength(1);
+    expect(listeners.resume).toHaveLength(1);
+    expect(adapter.getPollingStatus().intervalMs).toBe(5 * 60 * 1000);
+
+    const job = await adapter.addSite({
+      entryUrl: 'https://www.cs.sjtu.edu.cn/news.html',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-12-02T08:00:00Z',
+    });
+    await adapter.whenIdle();
+    expect(scanTriggers).toEqual(['initial']);
+
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
+    await adapter.whenIdle();
+    expect(scanTriggers).toEqual(['initial', 'periodic']);
+
+    listeners.suspend[0]?.();
+    expect(pausedReasons).toContain('power_suspend');
+    expect(adapter.getPollingStatus().powerSuspended).toBe(true);
+
+    listeners.resume[0]?.();
+    await adapter.whenIdle();
+    expect(resumedIds).toContain(job.subscriptionId);
+    expect(adapter.getPollingStatus().powerSuspended).toBe(false);
+
+    adapter.pausePolling(job.subscriptionId);
+    expect(pausedReasons).toContain('manual');
+    adapter.resumePolling(job.subscriptionId);
+    expect(adapter.getPollingStatus().subscriptions[0]?.paused).toBe(false);
+    expect(adapter.configurePolling({ enabled: false }).enabled).toBe(false);
+  } finally {
+    await adapter.onAppBeforeQuit();
+    expect(listeners.suspend).toHaveLength(0);
+    expect(listeners.resume).toHaveLength(0);
+    vi.useRealTimers();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
+  }
 });

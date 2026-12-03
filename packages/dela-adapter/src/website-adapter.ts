@@ -7,11 +7,14 @@ import {
   type FetcherNetworkSeam,
   type HostRateLimit,
   type PageFetcher,
+  type PollingPolicy,
   type ReadActiveDigestOptions,
   type SiteParserPlugin,
   type TrackerEngine,
+  type TrackerEvents,
   type TrackerStatus,
 } from '@uni-watch/core';
+import { bindElectronPowerMonitor } from '@uni-watch/core/electron';
 import { createDelaCampusAuthResolver } from './campus-auth.ts';
 import { createElectronPageRenderer } from './electron-renderer.ts';
 import { createDelaLlmModelAdapter } from './llm-adapter.ts';
@@ -21,6 +24,7 @@ import type {
   DelaLlmRouter,
   DelaNotificationItem,
   DelaWebsiteBoardCard,
+  ElectronPowerMonitorLike,
   ElectronRendererDeps,
 } from './types.ts';
 
@@ -45,11 +49,16 @@ export interface DelaWebsiteAdapterDeps {
   readonly requestTimeoutMs?: number;
   readonly allowExternalDetails?: boolean;
   readonly autoRefreshOnStart?: boolean;
+  readonly polling?: PollingPolicy;
+  readonly powerMonitor?: ElectronPowerMonitorLike;
   readonly registerBuiltinSjtuJwcParser?: boolean;
   readonly clock?: () => number;
   readonly onBoardChanged?: (subscriptionId: string) => void;
   readonly onAuthRequired?: (event: { readonly subscriptionId: string; readonly urls: readonly string[] }) => void;
   readonly onConsentRequired?: (event: { readonly subscriptionId: string; readonly scanRunId: string }) => void;
+  readonly onScanCompleted?: (event: TrackerEvents['scan.completed']) => void;
+  readonly onPollingPaused?: (event: TrackerEvents['polling.paused']) => void;
+  readonly onPollingResumed?: (event: TrackerEvents['polling.resumed']) => void;
   readonly onScanFailed?: (event: {
     readonly subscriptionId: string;
     readonly stage: 'acquire' | 'model';
@@ -140,6 +149,7 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
     requestTimeoutMs: deps.requestTimeoutMs,
     allowExternalDetails: deps.allowExternalDetails,
     autoRefreshOnStart: deps.autoRefreshOnStart,
+    polling: deps.polling,
     clock: deps.clock,
   });
 
@@ -151,6 +161,9 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
   engine.on('auth.expired', ({ subscriptionId, urls }) => deps.onAuthRequired?.({ subscriptionId, urls }));
   engine.on('consent.required', ({ subscriptionId, scanRunId }) =>
     deps.onConsentRequired?.({ subscriptionId, scanRunId }));
+  engine.on('scan.completed', (event) => deps.onScanCompleted?.(event));
+  engine.on('polling.paused', (event) => deps.onPollingPaused?.(event));
+  engine.on('polling.resumed', (event) => deps.onPollingResumed?.(event));
   engine.on('scan.failed', (event) =>
     deps.onScanFailed?.({
       subscriptionId: event.subscriptionId,
@@ -160,10 +173,17 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
       canRetryModelOnly: event.canRetryModelOnly,
     }));
 
+  const unbindPowerMonitor = deps.powerMonitor
+    ? bindElectronPowerMonitor(deps.powerMonitor, engine)
+    : undefined;
+
   return {
     engine,
     onAppReady: () => engine.start(),
-    onAppBeforeQuit: () => engine.pauseAndShutdown(),
+    onAppBeforeQuit: async () => {
+      unbindPowerMonitor?.();
+      await engine.pauseAndShutdown();
+    },
     addSite: (input: AddDelaSiteInput) =>
       engine.subscribe({
         entryUrl: input.entryUrl,
@@ -204,6 +224,12 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
     grantExternalLlmConsent: (subscriptionId: string) => engine.grantExternalLlmConsent(subscriptionId),
     revokeExternalLlmConsent: (subscriptionId: string) => engine.revokeExternalLlmConsent(subscriptionId),
     registerSiteParser: (parser: SiteParserPlugin) => engine.registerSiteParser(parser),
+    getPollingStatus: () => engine.getPollingStatus(),
+    configurePolling: (policy: PollingPolicy) => engine.configurePolling(policy),
+    pausePolling: (subscriptionId?: string) => engine.pausePolling(subscriptionId),
+    resumePolling: (subscriptionId?: string) => engine.resumePolling(subscriptionId),
+    notifyPowerSuspend: () => engine.notifyPowerSuspend(),
+    notifyPowerResume: () => engine.notifyPowerResume(),
     whenIdle: () => engine.whenIdle(),
 
     async getSiteCard(

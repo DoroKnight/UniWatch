@@ -10,6 +10,13 @@ import {
   type HostRateLimit,
   type HostRateLimiter,
 } from './acquire/scheduler.ts';
+import {
+  createPollingScheduler,
+  type PollingOutcome,
+  type PollingPauseReason,
+  type PollingPolicy,
+  type PollingSchedulerStatus,
+} from './acquire/polling-scheduler.ts';
 import type { DigestGenerationResult, DigestModel } from './digest/generate-digest.ts';
 import { createDeterministicDigestModel } from './digest/llm-model.ts';
 import type { PageRenderer, PageRenderingOptions } from './parse/page-renderer.ts';
@@ -85,6 +92,28 @@ export interface TrackerEvents {
     readonly subscriptionId: string;
     readonly scanRunId: string;
   };
+  'scan.completed': {
+    readonly subscriptionId: string;
+    readonly scanRunId: string;
+    readonly trigger: 'initial' | 'manual' | 'periodic' | 'reopen_catchup';
+    readonly status: 'acquired' | 'partial_acquired' | 'acquire_failed' | 'cancelled';
+    readonly digestStatus: 'ready' | 'model_failed' | 'none';
+    readonly durationMs: number;
+    readonly checkedListPages: number;
+    readonly checkedDetailPages: number;
+    readonly failedChannels: number;
+    readonly failedTasks: number;
+    readonly truncatedByBudget: boolean;
+    readonly errorCode: string | null;
+  };
+  'polling.paused': {
+    readonly subscriptionId: string;
+    readonly reason: PollingPauseReason;
+  };
+  'polling.resumed': {
+    readonly subscriptionId: string;
+    readonly nextRunAt: string | null;
+  };
 }
 
 export interface TrackerEngineOptions extends Omit<PageRenderingOptions, 'pageRenderer'> {
@@ -103,7 +132,9 @@ export interface TrackerEngineOptions extends Omit<PageRenderingOptions, 'pageRe
   readonly requestTimeoutMs?: number;
   readonly allowExternalDetails?: boolean;
   readonly autoRefreshOnStart?: boolean;
+  readonly polling?: PollingPolicy;
   readonly clock?: () => number;
+  readonly random?: () => number;
 }
 
 export interface TrackerEngine {
@@ -138,6 +169,12 @@ export interface TrackerEngine {
     scanRunId: string,
   ): Promise<AcquisitionSnapshot | undefined>;
   registerSiteParser(parser: SiteParserPlugin): void;
+  getPollingStatus(): PollingSchedulerStatus;
+  configurePolling(policy: PollingPolicy): PollingSchedulerStatus;
+  pausePolling(subscriptionId?: string): void;
+  resumePolling(subscriptionId?: string): void;
+  notifyPowerSuspend(): void;
+  notifyPowerResume(): void;
   whenIdle(): Promise<void>;
   on<K extends keyof TrackerEvents>(
     event: K,
@@ -159,9 +196,20 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
   const siteParsers = options.siteParsers ?? createSiteParserRegistry();
   const fallbackModel = createDeterministicDigestModel();
   const modelOverrides = new Map<string, DigestModel>();
-  const activeScans = new Map<string, { controller: AbortController; done: Promise<void> }>();
+  const activeScans = new Map<
+    string,
+    {
+      readonly controller: AbortController;
+      readonly done: Promise<void>;
+      readonly trigger: 'initial' | 'manual' | 'periodic' | 'reopen_catchup';
+      readonly startedAtMs: number;
+      powerSuspended: boolean;
+    }
+  >();
   const listeners = new Map<keyof TrackerEvents, Set<(payload: never) => void>>();
   let closed = false;
+
+  const clock = () => (options.clock ?? Date.now)();
 
   const ensureOpen = () => {
     if (closed) throw new Error('TrackerEngine has been shut down.');
@@ -182,22 +230,112 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
     return options.model ?? fallbackModel;
   };
 
-  const observeScanOutcome = (subscriptionId: string, scanRunId: string) => {
+  const detectPersistedPauseReason = (
+    status: TrackerStatus,
+  ): 'auth_required' | 'consent_required' | null => {
+    if (status.scan?.status === 'acquire_failed') {
+      const cov = (status.scan.coverage && typeof status.scan.coverage === 'object'
+        ? status.scan.coverage
+        : {}) as { errorCode?: unknown; authRequired?: unknown };
+      if (cov.errorCode === 'auth_required' || cov.authRequired === true) {
+        return 'auth_required';
+      }
+    }
+    if (
+      status.latestDigest?.status === 'model_failed' &&
+      status.latestDigest.errorCode === 'consent_required'
+    ) {
+      return 'consent_required';
+    }
+    return null;
+  };
+
+  const pollingScheduler = createPollingScheduler({
+    policy: options.polling,
+    clock: options.clock,
+    random: options.random,
+    isScanActive: (subscriptionId) => activeScans.has(subscriptionId),
+    triggerPoll: (subscriptionId, trigger) => {
+      if (closed || activeScans.has(subscriptionId)) return false;
+      try {
+        startRefreshScan(subscriptionId, trigger);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    onPaused: (event) => {
+      if (!closed) emit('polling.paused', event);
+    },
+    onResumed: (event) => {
+      if (!closed) emit('polling.resumed', event);
+    },
+  });
+
+  const observeScanOutcome = (
+    subscriptionId: string,
+    scanRunId: string,
+    trigger: 'initial' | 'manual' | 'periodic' | 'reopen_catchup',
+    startedAtMs: number,
+    abortedForPowerSuspend: boolean,
+  ) => {
     if (closed) return;
+    const durationMs = Math.max(0, Math.round(clock() - startedAtMs));
     const status = readTrackerStatus(db, subscriptionId);
     const scan = status?.scan;
     if (!status || !scan || scan.id !== scanRunId) return;
     const coverage = (scan.coverage && typeof scan.coverage === 'object'
       ? scan.coverage
-      : {}) as { errorCode?: unknown; authRequired?: unknown; authErrorUrls?: unknown };
+      : {}) as {
+      errorCode?: unknown;
+      authRequired?: unknown;
+      authErrorUrls?: unknown;
+      checkedListPages?: unknown;
+      checkedDetailPages?: unknown;
+      failedChannels?: unknown;
+      failedTasks?: unknown;
+      truncatedByBudget?: unknown;
+    };
+    const checkedListPages =
+      typeof coverage.checkedListPages === 'number' ? coverage.checkedListPages : 0;
+    const checkedDetailPages =
+      typeof coverage.checkedDetailPages === 'number' ? coverage.checkedDetailPages : 0;
+    const failedChannels = Array.isArray(coverage.failedChannels)
+      ? coverage.failedChannels.length
+      : 0;
+    const failedTasks = Array.isArray(coverage.failedTasks) ? coverage.failedTasks.length : 0;
+    const truncatedByBudget = coverage.truncatedByBudget === true;
     const authUrls = Array.isArray(coverage.authErrorUrls)
       ? coverage.authErrorUrls.filter((u): u is string => typeof u === 'string')
       : [status.entryUrl];
+    const digestStatus: 'ready' | 'model_failed' | 'none' =
+      status.latestDigest?.status ?? 'none';
+    const finalStatus = scan.status === 'running' ? 'cancelled' : scan.status;
 
-    if (scan.status === 'acquire_failed') {
+    if (finalStatus === 'cancelled') {
+      emit('scan.completed', {
+        subscriptionId,
+        scanRunId,
+        trigger,
+        status: 'cancelled',
+        digestStatus,
+        durationMs,
+        checkedListPages,
+        checkedDetailPages,
+        failedChannels,
+        failedTasks,
+        truncatedByBudget,
+        errorCode: null,
+      });
+      pollingScheduler.recordScanCancelled(subscriptionId, { markOverdue: abortedForPowerSuspend });
+      return;
+    }
+
+    if (finalStatus === 'acquire_failed') {
       const errorCode =
         typeof coverage.errorCode === 'string' ? coverage.errorCode : 'acquire_failed';
-      if (errorCode === 'auth_required' || coverage.authRequired === true) {
+      const isAuth = errorCode === 'auth_required' || coverage.authRequired === true;
+      if (isAuth) {
         emit('auth.expired', { subscriptionId, scanRunId, urls: authUrls });
       }
       emit('scan.failed', {
@@ -211,31 +349,67 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
             : 'Site acquisition failed.',
         canRetryModelOnly: false,
       });
+      emit('scan.completed', {
+        subscriptionId,
+        scanRunId,
+        trigger,
+        status: 'acquire_failed',
+        digestStatus,
+        durationMs,
+        checkedListPages,
+        checkedDetailPages,
+        failedChannels,
+        failedTasks,
+        truncatedByBudget,
+        errorCode,
+      });
+      pollingScheduler.recordScanOutcome(
+        subscriptionId,
+        isAuth ? 'auth_required' : 'failed',
+      );
       return;
     }
 
-    if (scan.status === 'acquired' || scan.status === 'partial_acquired') {
-      if (coverage.authRequired === true) {
-        emit('auth.expired', { subscriptionId, scanRunId, urls: authUrls });
-      }
-      if (status.latestDigest?.status === 'model_failed') {
-        const errorCode = status.latestDigest.errorCode ?? 'model_error';
-        if (errorCode === 'consent_required') {
-          emit('consent.required', { subscriptionId, scanRunId });
-        }
-        emit('scan.failed', {
-          subscriptionId,
-          scanRunId,
-          stage: 'model',
-          errorCode,
-          message:
-            errorCode === 'consent_required'
-              ? 'External cloud LLM consent is required before summarizing authenticated notices.'
-              : 'Model digest generation failed.',
-          canRetryModelOnly: true,
-        });
-      }
+    let modelErrorCode: string | null = null;
+    let pollingOutcome: PollingOutcome = 'success';
+    if (coverage.authRequired === true) {
+      emit('auth.expired', { subscriptionId, scanRunId, urls: authUrls });
     }
+    if (status.latestDigest?.status === 'model_failed') {
+      modelErrorCode = status.latestDigest.errorCode ?? 'model_error';
+      if (modelErrorCode === 'consent_required') {
+        emit('consent.required', { subscriptionId, scanRunId });
+        pollingOutcome = 'consent_required';
+      } else {
+        pollingOutcome = 'failed';
+      }
+      emit('scan.failed', {
+        subscriptionId,
+        scanRunId,
+        stage: 'model',
+        errorCode: modelErrorCode,
+        message:
+          modelErrorCode === 'consent_required'
+            ? 'External cloud LLM consent is required before summarizing authenticated notices.'
+            : 'Model digest generation failed.',
+        canRetryModelOnly: true,
+      });
+    }
+    emit('scan.completed', {
+      subscriptionId,
+      scanRunId,
+      trigger,
+      status: finalStatus,
+      digestStatus,
+      durationMs,
+      checkedListPages,
+      checkedDetailPages,
+      failedChannels,
+      failedTasks,
+      truncatedByBudget,
+      errorCode: modelErrorCode,
+    });
+    pollingScheduler.recordScanOutcome(subscriptionId, pollingOutcome);
   };
 
   const runOptionsFor = (subscriptionId: string, signal: AbortSignal) => ({
@@ -277,21 +451,76 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
     runner: (signal: AbortSignal) => Promise<void>,
   ) => {
     const controller = new AbortController();
+    const startedAtMs = clock();
+    const scanEntry = {
+      controller,
+      done: Promise.resolve(),
+      trigger,
+      startedAtMs,
+      powerSuspended: false,
+    };
     emit('scan.started', { subscriptionId: job.subscriptionId, scanRunId: job.scanRunId, trigger });
     const done = (async () => {
       try {
         await runner(controller.signal);
-        observeScanOutcome(job.subscriptionId, job.scanRunId);
+        if (activeScans.get(job.subscriptionId)?.controller === controller) {
+          activeScans.delete(job.subscriptionId);
+        }
+        observeScanOutcome(
+          job.subscriptionId,
+          job.scanRunId,
+          trigger,
+          startedAtMs,
+          scanEntry.powerSuspended,
+        );
       } catch (error) {
-        if (!closed && !controller.signal.aborted) {
-          emit('scan.failed', {
-            subscriptionId: job.subscriptionId,
-            scanRunId: job.scanRunId,
-            stage: 'acquire',
-            errorCode: 'unexpected_error',
-            message: error instanceof Error ? error.message : 'Scan execution failed.',
-            canRetryModelOnly: false,
-          });
+        if (activeScans.get(job.subscriptionId)?.controller === controller) {
+          activeScans.delete(job.subscriptionId);
+        }
+        if (!closed) {
+          if (scanEntry.powerSuspended || controller.signal.aborted) {
+            emit('scan.completed', {
+              subscriptionId: job.subscriptionId,
+              scanRunId: job.scanRunId,
+              trigger,
+              status: 'cancelled',
+              digestStatus: 'none',
+              durationMs: Math.max(0, Math.round(clock() - startedAtMs)),
+              checkedListPages: 0,
+              checkedDetailPages: 0,
+              failedChannels: 0,
+              failedTasks: 0,
+              truncatedByBudget: false,
+              errorCode: null,
+            });
+            pollingScheduler.recordScanCancelled(job.subscriptionId, {
+              markOverdue: scanEntry.powerSuspended,
+            });
+          } else {
+            emit('scan.failed', {
+              subscriptionId: job.subscriptionId,
+              scanRunId: job.scanRunId,
+              stage: 'acquire',
+              errorCode: 'unexpected_error',
+              message: error instanceof Error ? error.message : 'Scan execution failed.',
+              canRetryModelOnly: false,
+            });
+            emit('scan.completed', {
+              subscriptionId: job.subscriptionId,
+              scanRunId: job.scanRunId,
+              trigger,
+              status: 'acquire_failed',
+              digestStatus: 'none',
+              durationMs: Math.max(0, Math.round(clock() - startedAtMs)),
+              checkedListPages: 0,
+              checkedDetailPages: 0,
+              failedChannels: 0,
+              failedTasks: 0,
+              truncatedByBudget: false,
+              errorCode: 'unexpected_error',
+            });
+            pollingScheduler.recordScanOutcome(job.subscriptionId, 'failed');
+          }
         }
       } finally {
         if (activeScans.get(job.subscriptionId)?.controller === controller) {
@@ -299,8 +528,27 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
         }
       }
     })();
-    activeScans.set(job.subscriptionId, { controller, done });
+    scanEntry.done = done;
+    activeScans.set(job.subscriptionId, scanEntry);
   };
+
+  function startRefreshScan(
+    subscriptionId: string,
+    trigger: 'manual' | 'periodic' | 'reopen_catchup',
+    explicitAnchorUtc?: string,
+  ): InitialScanJob {
+    const scanAnchorUtc = explicitAnchorUtc ?? new Date(clock()).toISOString();
+    const job = beginRefresh(db, {
+      subscriptionId,
+      trigger,
+      scanAnchorUtc,
+      clock: options.clock,
+    });
+    trackScan(job, trigger, (signal) =>
+      runInitialScan(db, { ...job, ...runOptionsFor(subscriptionId, signal) }),
+    );
+    return job;
+  }
 
   return {
     async subscribe(input) {
@@ -312,6 +560,7 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
         scanAnchorUtc: input.scanAnchorUtc,
       });
       if (input.model) modelOverrides.set(job.subscriptionId, input.model);
+      pollingScheduler.register(job.subscriptionId, { scheduleImmediately: false });
       trackScan(job, 'initial', (signal) =>
         runInitialScan(db, { ...job, ...runOptionsFor(job.subscriptionId, signal) }),
       );
@@ -331,24 +580,26 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
 
     async grantExternalLlmConsent(subscriptionId) {
       ensureOpen();
-      const nowIso = new Date((options.clock ?? Date.now)()).toISOString();
+      const nowIso = new Date(clock()).toISOString();
       grantExternalLlmConsent(db, subscriptionId, nowIso);
+      pollingScheduler.notifyConsentGranted(subscriptionId);
     },
 
     async revokeExternalLlmConsent(subscriptionId) {
       ensureOpen();
-      const nowIso = new Date((options.clock ?? Date.now)()).toISOString();
+      const nowIso = new Date(clock()).toISOString();
       revokeExternalLlmConsent(db, subscriptionId, nowIso);
     },
 
     async unsubscribe(subscriptionId) {
       ensureOpen();
+      pollingScheduler.unregister(subscriptionId);
       const active = activeScans.get(subscriptionId);
       if (active) {
         active.controller.abort();
         await active.done;
       }
-      unsubscribeTracker(db, subscriptionId, (options.clock ?? Date.now)());
+      unsubscribeTracker(db, subscriptionId, clock());
       modelOverrides.delete(subscriptionId);
     },
 
@@ -384,29 +635,28 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
             canRetryModelOnly: true,
           });
         }
+        const latestStatus = readTrackerStatus(db, sub.subscriptionId) ?? sub;
+        const initialPauseReason = detectPersistedPauseReason(latestStatus);
+        let startedCatchup = false;
         if (options.autoRefreshOnStart !== false && !activeScans.has(sub.subscriptionId)) {
-          const trigger = 'reopen_catchup' as const;
-          const anchorUtc = new Date((options.clock ?? Date.now)()).toISOString();
           try {
-            const job = beginRefresh(db, {
-              subscriptionId: sub.subscriptionId,
-              trigger,
-              scanAnchorUtc: anchorUtc,
-              clock: options.clock,
-            });
-            trackScan(job, trigger, (signal) =>
-              runInitialScan(db, { ...job, ...runOptionsFor(sub.subscriptionId, signal) }),
-            );
+            startRefreshScan(sub.subscriptionId, 'reopen_catchup');
+            startedCatchup = true;
           } catch {
             // Skip duplicate catch-up if another process already holds an active scan or anchor precedes last scan.
           }
         }
+        pollingScheduler.register(sub.subscriptionId, {
+          initialPauseReason,
+          scheduleImmediately: !startedCatchup,
+        });
       }
     },
 
     async pauseAndShutdown() {
       if (closed) return;
       closed = true;
+      pollingScheduler.stop();
       for (const { controller } of activeScans.values()) {
         controller.abort();
       }
@@ -423,18 +673,7 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
       if (activeScans.has(subscriptionId)) {
         throw new Error('A scan is already running for this subscription.');
       }
-      const trigger = opts?.trigger ?? 'manual';
-      const scanAnchorUtc = opts?.scanAnchorUtc ?? new Date((options.clock ?? Date.now)()).toISOString();
-      const job = beginRefresh(db, {
-        subscriptionId,
-        trigger,
-        scanAnchorUtc,
-        clock: options.clock,
-      });
-      trackScan(job, trigger, (signal) =>
-        runInitialScan(db, { ...job, ...runOptionsFor(subscriptionId, signal) }),
-      );
-      return job;
+      return startRefreshScan(subscriptionId, opts?.trigger ?? 'manual', opts?.scanAnchorUtc);
     },
 
     async retryDigestGeneration(subscriptionId) {
@@ -453,9 +692,14 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
           });
         },
       });
-      if (result.status === 'model_failed') {
+      if (result.status === 'ready') {
+        pollingScheduler.recordScanOutcome(subscriptionId, 'success');
+      } else if (result.status === 'model_failed') {
         if (result.errorCode === 'consent_required') {
           emit('consent.required', { subscriptionId, scanRunId });
+          pollingScheduler.recordScanOutcome(subscriptionId, 'consent_required');
+        } else {
+          pollingScheduler.recordScanOutcome(subscriptionId, 'failed');
         }
         emit('scan.failed', {
           subscriptionId,
@@ -467,6 +711,42 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
         });
       }
       return result;
+    },
+
+    getPollingStatus() {
+      ensureOpen();
+      return pollingScheduler.getStatus();
+    },
+
+    configurePolling(policy) {
+      ensureOpen();
+      return pollingScheduler.configure(policy);
+    },
+
+    pausePolling(subscriptionId) {
+      ensureOpen();
+      pollingScheduler.pause(subscriptionId);
+    },
+
+    resumePolling(subscriptionId) {
+      ensureOpen();
+      pollingScheduler.resume(subscriptionId);
+    },
+
+    notifyPowerSuspend() {
+      if (closed) return;
+      for (const entry of activeScans.values()) {
+        if (entry.trigger === 'periodic') {
+          entry.powerSuspended = true;
+          entry.controller.abort(new Error('Power suspend requested.'));
+        }
+      }
+      pollingScheduler.suspendPower();
+    },
+
+    notifyPowerResume() {
+      if (closed) return;
+      pollingScheduler.resumePower();
     },
 
     async getSubscriptionStatus(subscriptionId) {

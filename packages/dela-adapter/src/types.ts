@@ -77,6 +77,7 @@ export type DelaCampusRequestFn = (
 ) => Promise<string>;
 
 export type {
+  ElectronPowerMonitorLike,
   ElectronRendererDeps,
   ElectronSessionLike,
   ElectronWebContentsLike,

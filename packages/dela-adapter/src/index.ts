@@ -13,6 +13,7 @@ export type {
   DelaLlmRouterRequest,
   DelaNotificationItem,
   DelaWebsiteBoardCard,
+  ElectronPowerMonitorLike,
   ElectronRendererDeps,
   ElectronSessionLike,
   ElectronWebContentsLike,

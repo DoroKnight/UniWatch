@@ -36,6 +36,33 @@ export interface ElectronRendererDeps {
   readonly maxBytes?: number;
 }
 
+export interface ElectronPowerMonitorLike {
+  on(event: 'suspend' | 'resume', listener: () => void): unknown;
+  off?(event: 'suspend' | 'resume', listener: () => void): unknown;
+  removeListener?(event: 'suspend' | 'resume', listener: () => void): unknown;
+}
+
+/** Binds Electron powerMonitor suspend/resume events to TrackerEngine polling hooks and returns a cleanup callback. */
+export function bindElectronPowerMonitor(
+  powerMonitor: ElectronPowerMonitorLike,
+  engine: { notifyPowerSuspend(): void; notifyPowerResume(): void },
+): () => void {
+  const onSuspend = () => engine.notifyPowerSuspend();
+  const onResume = () => engine.notifyPowerResume();
+  powerMonitor.on('suspend', onSuspend);
+  powerMonitor.on('resume', onResume);
+  let unbound = false;
+  return () => {
+    if (unbound) return;
+    unbound = true;
+    const detach = powerMonitor.off ?? powerMonitor.removeListener;
+    if (detach) {
+      detach.call(powerMonitor, 'suspend', onSuspend);
+      detach.call(powerMonitor, 'resume', onResume);
+    }
+  };
+}
+
 /**
  * Isolated Electron BrowserWindow renderer: always allocates a fresh non-persistent
  * `uniwatch-render-<uuid>` partition (never reuses persistent host auth partitions),

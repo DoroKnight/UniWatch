@@ -67,6 +67,20 @@ export {
   type HostRateLimiter,
 } from './acquire/scheduler.ts';
 export {
+  computePollingBackoffDelayMs,
+  DEFAULT_POLLING_ENABLED,
+  DEFAULT_POLLING_INTERVAL_MS,
+  DEFAULT_POLLING_MAX_CONCURRENT_POLLS,
+  MAX_POLLING_BACKOFF_MS,
+  MIN_POLLING_INTERVAL_MS,
+  normalizePollingPolicy,
+  type PollingOutcome,
+  type PollingPauseReason,
+  type PollingPolicy,
+  type PollingSchedulerStatus,
+  type SubscriptionPollingState,
+} from './acquire/polling-scheduler.ts';
+export {
   createParseWorkerPool, ParseQueueFullError, type ParseWorkerPool, type ParseWorkerPoolOptions,
 } from './parse/parse-worker-pool.ts';
 export {
