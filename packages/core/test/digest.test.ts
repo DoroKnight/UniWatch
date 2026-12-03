@@ -613,3 +613,42 @@ test('readActiveDigest exposes persisted renderData and applies asOfUtc decay to
     }),
   ]);
 });
+
+test('generateAndPublishDigest renews generation_attempts lease during long-running model calls', async () => {
+  startScan(recent);
+  commitMaterials(recent, 1);
+
+  let nowMs = Date.parse('2026-11-22T06:30:00Z');
+  const { findRecoverableGeneration } = await import('../src/storage/generation-attempts.ts');
+
+  const slowModel: DigestModel = {
+    id: 'slow-heartbeat-model',
+    async generate({ items }) {
+      // Advance clock past initial 30s lease while the model call runs, allowing heartbeat renewal to keep it alive.
+      nowMs += 20_000;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      nowMs += 20_000;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(findRecoverableGeneration(db, site, nowMs)).toBeUndefined();
+      return {
+        items: items.map(({ id }) => ({ id, decision: 'included', summary: '慢响应摘要。', focus: false })),
+      };
+    },
+  };
+
+  const result = await generateAndPublishDigest(db, {
+    subscriptionId: site,
+    scanRunId: recent,
+    preferenceVersionId: 'pref',
+    model: slowModel,
+    clock: () => nowMs,
+    leaseHeartbeatMs: 15,
+  });
+
+  expect(result.status).toBe('ready');
+  const attempt = db.prepare<[string], { status: string; expiresMs: number }>(
+    'SELECT status, expires_ms AS expiresMs FROM generation_attempts WHERE scan_run_id = ?',
+  ).get(recent);
+  expect(attempt?.status).toBe('completed');
+  expect(attempt!.expiresMs).toBeGreaterThan(Date.parse('2026-11-22T06:30:00Z') + 30_000);
+});

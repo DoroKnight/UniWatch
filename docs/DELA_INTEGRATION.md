@@ -16,7 +16,7 @@
 ```json
 {
   "dependencies": {
-    "@uni-watch/core": "0.2.1"
+    "@uni-watch/core": "0.2.2"
   }
 }
 ```
@@ -27,7 +27,7 @@ Dela 使用 pnpm 12 并启用了包冷却期校验，需将已发布的版本加
 
 ```yaml
 minimumReleaseAgeExclude:
-  - '@uni-watch/core@0.2.1'
+  - '@uni-watch/core@0.2.2'
 ```
 
 ### 2.3 `vite.main.config.ts`

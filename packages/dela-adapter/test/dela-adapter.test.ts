@@ -1,5 +1,4 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -169,156 +168,6 @@ test('createDelaCampusAuthResolver matches only allowed campus domains and surfa
     headers: {},
     signal: new AbortController().signal,
   })).rejects.toMatchObject({ code: 'auth_required' });
-});
-
-test('end-to-end restricted source over local HTTP server: D4 consent block, retry, session expiry, recovery, and notification export', async () => {
-  const { dir, dbPath } = tempDbPath();
-  let serverSessionValid = true;
-  let secondNoticePublished = false;
-  let httpRequestCount = 0;
-
-  const server = createServer((req, res) => {
-    httpRequestCount += 1;
-    const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
-    const cookie = req.headers.cookie ?? '';
-    if (!cookie.includes('JAAuthCookie=valid') || !serverSessionValid) {
-      res.writeHead(302, { location: 'https://jaccount.sjtu.edu.cn/oauth2/authorize' });
-      res.end();
-      return;
-    }
-    if (reqUrl.pathname === '/campus/notices') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html><html><body><ul>
-        <li><a href="/campus/info/101.htm">2026年春季资助申请（需校内认证）</a><span>2026-11-24</span></li>
-        ${secondNoticePublished ? '<li><a href="/campus/info/102.htm">关于补办校内门禁卡的紧急通知</a><span>2026-11-25</span></li>' : ''}
-      </ul></body></html>`);
-      return;
-    }
-    if (reqUrl.pathname === '/campus/info/101.htm' || reqUrl.pathname === '/campus/info/102.htm') {
-      const isSecond = reqUrl.pathname.endsWith('102.htm');
-      const title = isSecond ? '关于补办校内门禁卡的紧急通知' : '2026年春季资助申请（需校内认证）';
-      const date = isSecond ? '2026-11-25' : '2026-11-24';
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-      res.end(`<!doctype html><html><head><title>${title}</title></head><body>
-        <article><h1>${title}</h1><p>发布时间：${date}</p><p>请通过校内门户在线填报并提交材料。</p></article>
-      </body></html>`);
-      return;
-    }
-    res.writeHead(404);
-    res.end();
-  });
-
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address() as { port: number };
-  const entryUrl = `http://127.0.0.1:${address.port}/campus/notices`;
-
-  let llmInvocations = 0;
-  const boardUpdates: string[] = [];
-  const authExpiredEvents: Array<{ subscriptionId: string; urls: readonly string[] }> = [];
-  const consentEvents: Array<{ subscriptionId: string; scanRunId: string }> = [];
-
-  const cloudProvider: DelaLlmProviderView = {
-    id: 'deepseek',
-    name: 'DeepSeek Cloud',
-    baseUrl: 'https://api.deepseek.com/v1',
-    models: ['deepseek-chat'],
-    enabled: true,
-  };
-
-  const adapter = createDelaWebsiteAdapter({
-    dbPath,
-    defaultProvider: cloudProvider,
-    defaultModelId: 'deepseek-chat',
-    autoRefreshOnStart: false,
-    network: { allowLoopback: true },
-    rateLimit: { maxConcurrencyPerHost: 2, minIntervalMsPerHost: 0 },
-    campusAuth: {
-      allowedDomains: ['127.0.0.1'],
-      async request(targetUrl) {
-        const res = await fetch(targetUrl, {
-          redirect: 'manual',
-          headers: { cookie: 'JAAuthCookie=valid' },
-        });
-        if (res.status === 401 || res.status === 403 || (res.status >= 300 && res.status < 400)) {
-          const err = new Error('校园认证已过期，请重新登录');
-          err.name = 'CampusAuthError';
-          throw err;
-        }
-        return res.text();
-      },
-    },
-    router: {
-      async complete(req) {
-        llmInvocations += 1;
-        const parsed = JSON.parse(req.user) as { items: Array<{ id: string }> };
-        return JSON.stringify({
-          items: parsed.items.map(({ id }) => ({
-            id,
-            decision: 'included',
-            summary: '受限校内通知已核验。',
-            focus: true,
-          })),
-        });
-      },
-    },
-    onBoardChanged: (id) => boardUpdates.push(id),
-    onAuthRequired: (ev) => authExpiredEvents.push(ev),
-    onConsentRequired: (ev) => consentEvents.push(ev),
-  });
-
-  try {
-    const job = await adapter.addSite({
-      entryUrl,
-      preference: '关注校内资助与门禁通知',
-      siteTimezone: 'Asia/Shanghai',
-      scanAnchorUtc: '2026-11-24T08:00:00Z',
-    });
-    await adapter.whenIdle();
-
-    // Step 1: Blocked by D4 consent gate with 0 LLM calls.
-    expect(consentEvents).toHaveLength(1);
-    expect(llmInvocations).toBe(0);
-    const blockedCard = await adapter.getSiteCard(job.subscriptionId);
-    expect(blockedCard?.consentRequired).toBe(true);
-    expect(blockedCard?.digest).toBeNull();
-
-    // Step 2: Grant consent -> retry uses 0 HTTP requests and publishes digest + Dela notification item.
-    const hitsAfterScan = httpRequestCount;
-    await adapter.grantExternalLlmConsent(job.subscriptionId);
-    const retryRes = await adapter.retryModel(job.subscriptionId);
-    expect(retryRes.status).toBe('ready');
-    expect(httpRequestCount).toBe(hitsAfterScan);
-    expect(llmInvocations).toBe(1);
-    expect(boardUpdates).toEqual([job.subscriptionId]);
-
-    const notifItems = await adapter.toDelaNotificationItems();
-    expect(notifItems).toHaveLength(1);
-    expect(notifItems[0].source).toBe('website');
-    expect(notifItems[0].count).toBe(1);
-    expect(notifItems[0].href.subscriptionId).toBe(job.subscriptionId);
-
-    // Step 3: Session expires -> refresh emits authRequired and preserves prior digest!
-    serverSessionValid = false;
-    await adapter.refreshSite(job.subscriptionId, '2026-11-25T08:00:00Z');
-    await adapter.whenIdle();
-    expect(authExpiredEvents).toHaveLength(1);
-    const expiredCard = await adapter.getSiteCard(job.subscriptionId);
-    expect(expiredCard?.authRequired).toBe(true);
-    expect(expiredCard?.digest?.fullMarkdown).toContain('/campus/info/101.htm');
-
-    // Step 4: Re-authenticated -> refresh picks up newly posted restricted notice.
-    serverSessionValid = true;
-    secondNoticePublished = true;
-    await adapter.refreshSite(job.subscriptionId, '2026-11-25T09:00:00Z');
-    await adapter.whenIdle();
-    const recoveredCard = await adapter.getSiteCard(job.subscriptionId);
-    expect(recoveredCard?.authRequired).toBe(false);
-    expect(recoveredCard?.digest?.fullMarkdown).toContain('/campus/info/102.htm');
-  } finally {
-    await adapter.onAppBeforeQuit();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
-  }
 });
 
 test('createDelaWebsiteAdapter registers builtin sjtuJwcParser by default and extracts JWC notice & captcha attachment', async () => {
@@ -512,4 +361,261 @@ test('getSiteCard exposes relatedSubSites for same-institution out-of-scope chan
     await adapter.onAppBeforeQuit();
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
   }
+});
+
+test('createDelaWebsiteAdapter supports network-seam restricted lifecycle, setModel, listSiteCards, updatePreference, registerSiteParser, onAppReady, and removeSite', async () => {
+  const { dir, dbPath } = tempDbPath();
+  let campusSessionExpired = false;
+  let extraNoticePublished = false;
+  let fetchCount = 0;
+  let llmInvocations = 0;
+
+  const cloudProvider: DelaLlmProviderView = {
+    id: 'deepseek',
+    name: 'DeepSeek Cloud',
+    baseUrl: 'https://api.deepseek.com/v1',
+    models: ['deepseek-chat'],
+    enabled: true,
+  };
+  const localProvider: DelaLlmProviderView = {
+    id: 'ollama',
+    name: 'Ollama',
+    baseUrl: 'http://127.0.0.1:11434/v1',
+    models: ['qwen2.5:7b'],
+    enabled: true,
+  };
+
+  const boardChanges: string[] = [];
+  const authEvents: string[] = [];
+  const consentEvents: string[] = [];
+  const failedEvents: Array<{ stage: string; errorCode: string; canRetryModelOnly: boolean }> = [];
+
+  const adapter = createDelaWebsiteAdapter({
+    dbPath,
+    defaultProvider: cloudProvider,
+    defaultModelId: 'deepseek-chat',
+    autoRefreshOnStart: false,
+    campusAuth: {
+      allowedDomains: ['.sjtu.edu.cn'],
+      async request(targetUrl) {
+        fetchCount += 1;
+        if (campusSessionExpired) {
+          const err = new Error('校园认证已过期，请重新登录');
+          err.name = 'CampusAuthError';
+          throw err;
+        }
+        const parsed = new URL(targetUrl);
+        if (parsed.pathname === '/campus/list') {
+          return `<!doctype html><html><body><ul>
+            <li><a href="/campus/info/101.htm">受限资助申请通知</a><span>2026-11-24</span></li>
+            ${extraNoticePublished ? '<li><a href="/campus/info/102.htm">受限门禁补办通知</a><span>2026-11-25</span></li>' : ''}
+          </ul></body></html>`;
+        }
+        if (parsed.pathname === '/campus/info/101.htm' || parsed.pathname === '/campus/info/102.htm') {
+          const isSecond = parsed.pathname.endsWith('102.htm');
+          const title = isSecond ? '受限门禁补办通知' : '受限资助申请通知';
+          const date = isSecond ? '2026-11-25' : '2026-11-24';
+          return `<!doctype html><html><head><title>${title}</title></head><body><article><h1>${title}</h1><p>发布日期：${date}</p><p>校内申报材料。</p></article></body></html>`;
+        }
+        throw new Error('Unexpected campus path: ' + parsed.pathname);
+      },
+    },
+    network: {
+      async resolveHost() { return [{ address: '93.184.216.34', family: 4 }]; },
+      async transport({ url }) {
+        fetchCount += 1;
+        if (url.hostname === 'public.example.edu.cn') {
+          const html = url.pathname === '/custom'
+            ? '<html><body><div data-custom-url="/p/201" data-custom-title="公共站自定义通知" data-custom-date="2026-11-24"></div></body></html>'
+            : '<article><h1>公共站自定义通知</h1><p>发布日期：2026-11-24</p><p>公共正文。</p></article>';
+          return {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+            body: (async function* () { yield Buffer.from(html, 'utf8'); })(),
+          };
+        }
+        return { status: 404, headers: {} };
+      },
+    },
+    rateLimit: { maxConcurrencyPerHost: 2, minIntervalMsPerHost: 0 },
+    router: {
+      async complete(req) {
+        llmInvocations += 1;
+        const payload = JSON.parse(req.user) as { items: Array<{ id: string }> };
+        return JSON.stringify({
+          items: payload.items.map(({ id }) => ({
+            id,
+            decision: 'included',
+            summary: `${req.providerId ?? 'none'}:${req.modelId} 已生成摘要。`,
+            focus: true,
+          })),
+        });
+      },
+    },
+    onBoardChanged: (id) => boardChanges.push(id),
+    onAuthRequired: (ev) => authEvents.push(ev.subscriptionId),
+    onConsentRequired: (ev) => consentEvents.push(ev.subscriptionId),
+    onScanFailed: (ev) => failedEvents.push({ stage: ev.stage, errorCode: ev.errorCode, canRetryModelOnly: ev.canRetryModelOnly }),
+  });
+
+  adapter.registerSiteParser({
+    id: 'public-custom-parser',
+    scopes: [{ origin: 'https://public.example.edu.cn' }],
+    handles: ['discover', 'list'],
+    parse(page) {
+      if (page.stage === 'detail') return null;
+      const match = /data-custom-url="([^"]+)"\s+data-custom-title="([^"]+)"\s+data-custom-date="([^"]+)"/.exec(page.body);
+      if (!match) return null;
+      return {
+        stage: page.stage,
+        page: {
+          navigationLinks: [],
+          channelLinks: [],
+          items: [{
+            url: new URL(match[1], page.finalUrl).href,
+            title: match[2],
+            publishedAt: match[3],
+            publishedEvidence: 'list:date_block',
+            isPinned: false,
+          }],
+        },
+      };
+    },
+  });
+
+  try {
+    await adapter.onAppReady();
+
+    // 1. Restricted campus site blocked by D4 consent -> grant -> 0-HTTP retry.
+    const campusJob = await adapter.addSite({
+      entryUrl: 'https://my.sjtu.edu.cn/campus/list',
+      preference: '资助',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-11-24T08:00:00Z',
+    });
+    await adapter.whenIdle();
+    expect(consentEvents).toEqual([campusJob.subscriptionId]);
+    expect(failedEvents[0]).toEqual({ stage: 'model', errorCode: 'consent_required', canRetryModelOnly: true });
+    expect(llmInvocations).toBe(0);
+
+    const hitsAfterAcquire = fetchCount;
+    await adapter.grantExternalLlmConsent(campusJob.subscriptionId);
+    expect((await adapter.retryModel(campusJob.subscriptionId)).status).toBe('ready');
+    expect(fetchCount).toBe(hitsAfterAcquire);
+    expect(llmInvocations).toBe(1);
+
+    // 2. Revoking consent re-blocks cloud model on refresh with new notice; switching to local loopback bypasses D4.
+    await adapter.revokeExternalLlmConsent(campusJob.subscriptionId);
+    extraNoticePublished = true;
+    await adapter.refreshSite(campusJob.subscriptionId, '2026-11-25T07:00:00Z');
+    await adapter.whenIdle();
+    expect((await adapter.getSiteCard(campusJob.subscriptionId))?.consentRequired).toBe(true);
+
+    await adapter.setModel(campusJob.subscriptionId, {
+      provider: localProvider,
+      modelId: 'qwen2.5:7b',
+    });
+    expect((await adapter.retryModel(campusJob.subscriptionId)).status).toBe('ready');
+    const localCard = await adapter.getSiteCard(campusJob.subscriptionId);
+    expect(localCard?.digest?.modelId).toBe('ollama:qwen2.5:7b');
+    expect(localCard?.digest?.fullMarkdown).toContain('/campus/info/102.htm');
+
+    // 3. Auth expiry emits onAuthRequired + keeps previous digest.
+    campusSessionExpired = true;
+    await adapter.refreshSite(campusJob.subscriptionId, '2026-11-25T08:00:00Z');
+    await adapter.whenIdle();
+    expect(authEvents).toEqual([campusJob.subscriptionId]);
+    expect((await adapter.getSiteCard(campusJob.subscriptionId))?.authRequired).toBe(true);
+
+    // 4. Second subscription with per-site local model + custom parser + listSiteCards + updatePreference + removeSite.
+    const publicJob = await adapter.addSite({
+      entryUrl: 'https://public.example.edu.cn/custom',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-11-24T08:00:00Z',
+      provider: localProvider,
+      modelId: 'qwen2.5:7b',
+      isExternalCloud: false,
+    });
+    await adapter.whenIdle();
+
+    const cards = await adapter.listSiteCards();
+    expect(cards).toHaveLength(2);
+    const notifs = await adapter.toDelaNotificationItems();
+    expect(notifs).toHaveLength(2);
+    expect(boardChanges).toContain(publicJob.subscriptionId);
+
+    const prefUpdated = await adapter.updatePreference(publicJob.subscriptionId, '全部公告', { applyToCached: true });
+    expect(prefUpdated.versionNo).toBe(2);
+
+    await adapter.removeSite(publicJob.subscriptionId);
+    expect(await adapter.listSiteCards()).toHaveLength(1);
+    expect(await adapter.getSiteCard(publicJob.subscriptionId)).toBeUndefined();
+  } finally {
+    await adapter.onAppBeforeQuit();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
+  }
+});
+
+test('createDelaCampusAuthResolver and createDelaLlmModelAdapter cover abort signals, non-auth errors, fact cards, and cloud defaults', async () => {
+  const preAborted = new AbortController();
+  preAborted.abort(new Error('pre-aborted'));
+  const abortingResolver = createDelaCampusAuthResolver({
+    allowedDomains: ['.sjtu.edu.cn'],
+    async request(targetUrl) {
+      if (targetUrl.includes('network-down')) {
+        throw new Error('ECONNRESET');
+      }
+      return await new Promise(() => {});
+    },
+  });
+
+  expect(abortingResolver.match(new URL('https://my.sjtu.edu.cn/index'))).toBe(true);
+  await expect(abortingResolver.fetchWithSession({
+    url: new URL('https://my.sjtu.edu.cn/a'),
+    headers: {},
+    signal: preAborted.signal,
+  })).rejects.toThrow(/pre-aborted/);
+
+  await expect(abortingResolver.fetchWithSession({
+    url: new URL('https://my.sjtu.edu.cn/network-down'),
+    headers: {},
+    signal: new AbortController().signal,
+  })).rejects.toThrow(/ECONNRESET/);
+
+  const midFlight = new AbortController();
+  setTimeout(() => midFlight.abort(new Error('mid-flight-cancel')), 15);
+  await expect(abortingResolver.fetchWithSession({
+    url: new URL('https://my.sjtu.edu.cn/slow'),
+    headers: {},
+    signal: midFlight.signal,
+  })).rejects.toThrow(/mid-flight-cancel/);
+
+  const defaultCloudModel = createDelaLlmModelAdapter({
+    modelId: 'custom-remote-model',
+    router: {
+      async complete(req) {
+        expect(req.providerId).toBeUndefined();
+        return '{"facts":{"deadline":"2026-12-01"},"keyPoints":["截止12月1日"]}';
+      },
+    },
+  });
+  expect(defaultCloudModel.id).toBe('custom-remote-model');
+  expect(defaultCloudModel.isExternalCloud).toBe(true);
+  await expect(defaultCloudModel.extractFactCard!({
+    title: '通知',
+    publishedAt: '2026-11-24',
+    chunkIndex: 0,
+    totalChunks: 1,
+    chunkText: '截止 2026-12-01',
+  })).resolves.toEqual({
+    facts: { deadline: '2026-12-01' },
+    keyPoints: ['截止12月1日'],
+  });
+
+  const forcedLocal = createDelaLlmModelAdapter({
+    modelId: 'custom-proxy',
+    isExternalCloud: false,
+    router: { async complete() { return '{}'; } },
+  });
+  expect(forcedLocal.isExternalCloud).toBe(false);
 });

@@ -42,7 +42,7 @@ export type {
   SummaryGroup,
 } from './digest/validator.ts';
 export {
-  beginSubscription, failInitialScan, listTrackerSubscriptions, readTrackerStatus,
+  beginRefresh, beginSubscription, failInitialScan, listTrackerSubscriptions, readTrackerStatus,
   recoverPendingGeneration, refreshTracker, retryTrackerDigest, runInitialScan,
   unsubscribeTracker, updateTrackerPreference,
   type BeginSubscriptionOptions, type InitialScanJob, type PreferenceVersionResult, type RefreshTrackerOptions,

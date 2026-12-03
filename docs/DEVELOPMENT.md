@@ -32,7 +32,9 @@ pnpm test:cli
 | 命令 | 检查范围 |
 | --- | --- |
 | `pnpm build` | 编译 SDK、CLI 与适配包，检查回放工具的类型。 |
-| `pnpm test` | 运行 Vitest 的 SDK、适配包、CLI 和评分器测试，以及合成 HTTP 回放。真实录制件存在时运行对应回归用例。 |
+| `pnpm test` | 依次运行 `test:unit` 与 `test:integration`（全部单元测试、夹具、回环 HTTP 与 CLI 集成检查）。 |
+| `pnpm test:unit` | 运行 Vitest `unit` 项目与 `test:fixtures`（纯内存、零回环端口，适合受限沙箱环境）。 |
+| `pnpm test:integration` | 运行 Vitest `integration` 项目、本地 HTTP 回放与独立进程 CLI 集成测试（需绑定 `127.0.0.1` 端口）。 |
 | `pnpm test:cli` | 使用已经构建的 CLI 和本机 HTTP 合成回放，核验后台扫描、重试与刷新。 |
 | `pnpm verify:dev-set` | 严格核验本地真实开发集的站点数量、三日真值、HTTP 状态和正文原始字节。 |
 

@@ -54,6 +54,7 @@ export function createElectronPageRenderer(deps: ElectronRendererDeps): PageRend
       const effectiveTimeoutMs = defaultTimeoutMs;
       let session: ElectronSessionLike | undefined;
       let win: ElectronWindowLike | undefined;
+      let finalized = false;
 
       const controller = new AbortController();
       const onExternalAbort = () => controller.abort(signal.reason);
@@ -69,25 +70,44 @@ export function createElectronPageRenderer(deps: ElectronRendererDeps): PageRend
       });
 
       try {
-        session = await Promise.race([deps.createEphemeralSession(partition), abortPromise]);
+        const sessionPromise = deps.createEphemeralSession(partition).then((createdSession) => {
+          if (finalized) {
+            void createdSession.clearStorageData().catch(() => {});
+          } else {
+            session = createdSession;
+          }
+          return createdSession;
+        });
+        sessionPromise.catch(() => {});
+        await Promise.race([sessionPromise, abortPromise]);
         controller.signal.throwIfAborted();
 
-        win = await Promise.race([
-          deps.createWindow({
-            show: false,
-            webPreferences: {
-              sandbox: true,
-              contextIsolation: true,
-              nodeIntegration: false,
-              javascript: true,
-              session,
-            },
-          }),
-          abortPromise,
-        ]);
+        const winPromise = deps.createWindow({
+          show: false,
+          webPreferences: {
+            sandbox: true,
+            contextIsolation: true,
+            nodeIntegration: false,
+            javascript: true,
+            session: session!,
+          },
+        }).then((createdWindow) => {
+          if (finalized) {
+            try {
+              createdWindow.destroy();
+            } catch {
+              // Ignore window destruction errors on late teardown.
+            }
+          } else {
+            win = createdWindow;
+          }
+          return createdWindow;
+        });
+        winPromise.catch(() => {});
+        await Promise.race([winPromise, abortPromise]);
         controller.signal.throwIfAborted();
 
-        await Promise.race([win.loadURL(url), abortPromise]);
+        await Promise.race([win!.loadURL(url), abortPromise]);
         if (settleDelayMs > 0) {
           await Promise.race([
             new Promise<void>((resolve) => setTimeout(resolve, settleDelayMs)),
@@ -97,7 +117,7 @@ export function createElectronPageRenderer(deps: ElectronRendererDeps): PageRend
         controller.signal.throwIfAborted();
 
         const rawHtml = await Promise.race([
-          win.webContents.executeJavaScript('document.documentElement.outerHTML'),
+          win!.webContents.executeJavaScript('document.documentElement.outerHTML'),
           abortPromise,
         ]);
         if (typeof rawHtml !== 'string' || !rawHtml.trim()) {
@@ -108,10 +128,13 @@ export function createElectronPageRenderer(deps: ElectronRendererDeps): PageRend
         }
         return rawHtml;
       } finally {
+        finalized = true;
         clearTimeout(timer);
         signal.removeEventListener('abort', onExternalAbort);
         try {
           win?.destroy();
+        } catch {
+          // Ignore window destruction errors during cleanup.
         } finally {
           if (session) {
             await session.clearStorageData().catch(() => {});

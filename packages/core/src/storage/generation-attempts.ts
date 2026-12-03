@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { TrackerDatabase } from './sqlite-store.ts';
 
 const attemptLeaseDurationMs = 30_000;
+export const generationLeaseHeartbeatMs = 10_000;
 
 export interface GenerationAttemptIdentity {
   readonly subscriptionId: string;

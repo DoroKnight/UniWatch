@@ -362,7 +362,11 @@ export interface RefreshTrackerOptions extends Omit<RunInitialScanOptions, 'scan
   readonly trigger?: 'manual' | 'periodic' | 'reopen_catchup';
 }
 
-export async function refreshTracker(db: TrackerDatabase, options: RefreshTrackerOptions): Promise<InitialScanJob> {
+/** Registers a new running refresh scan_run synchronously before acquisition starts. */
+export function beginRefresh(
+  db: TrackerDatabase,
+  options: Pick<RefreshTrackerOptions, 'subscriptionId' | 'scanAnchorUtc' | 'trigger' | 'clock'>,
+): InitialScanJob {
   const { subscriptionId } = options;
   const scanRunId = randomUUID();
   const nowMs = (options.clock ?? Date.now)();
@@ -384,8 +388,13 @@ export async function refreshTracker(db: TrackerDatabase, options: RefreshTracke
       VALUES (?, ?, ?, 'running', ?, ?, ?, '{}', ?)
     `).run(scanRunId, subscriptionId, options.trigger ?? 'manual', anchor, window.start, window.end, now);
   }).immediate();
-  await runInitialScan(db, { ...options, scanRunId });
   return { subscriptionId, scanRunId };
+}
+
+export async function refreshTracker(db: TrackerDatabase, options: RefreshTrackerOptions): Promise<InitialScanJob> {
+  const job = beginRefresh(db, options);
+  await runInitialScan(db, { ...options, scanRunId: job.scanRunId });
+  return job;
 }
 
 export interface UpdatePreferenceOptions {
@@ -450,7 +459,9 @@ export async function retryTrackerDigest(
   }
   return generateAndPublishDigest(db, {
     subscriptionId, scanRunId: scan.id, model,
-    preferenceVersionId: status.latestDigest?.preferenceVersionId ?? status.preferenceVersionId,
+    preferenceVersionId: status.latestDigest?.status === 'model_failed'
+      ? status.latestDigest.preferenceVersionId
+      : status.preferenceVersionId,
     signal: options.signal, clock: options.clock, onDigestUpdated: options.onDigestUpdated,
   });
 }

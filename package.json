@@ -18,7 +18,9 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "pnpm -r build && tsc -p tsconfig.replay.json",
-    "test": "vitest run && pnpm test:replay",
+    "test": "pnpm test:unit && pnpm test:integration",
+    "test:unit": "vitest run --project unit && pnpm test:fixtures",
+    "test:integration": "vitest run --project integration && node --experimental-strip-types --test scripts/replay/test/replay.test.ts && pnpm test:cli",
     "test:replay": "pnpm test:fixtures && node --experimental-strip-types --test scripts/replay/test/replay.test.ts",
     "test:fixtures": "node --experimental-strip-types --test scripts/replay/test/handler.test.ts scripts/replay/test/record.test.ts scripts/replay/test/site-acceptance.test.ts",
     "test:cli": "node --experimental-strip-types --test scripts/replay/test/cli.test.ts",

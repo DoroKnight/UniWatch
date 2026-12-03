@@ -5,6 +5,7 @@ import {
   createModelFromEnv,
   createOpenAiCompatibleModel,
   createTextCompletionDigestModel,
+  isLoopbackBaseUrl,
 } from '../src/digest/llm-model.ts';
 import type { DigestMaterial, DigestPrompt } from '../src/digest/prompt-pack.ts';
 import { validateDigestDraftWithGroups } from '../src/digest/validator.ts';
@@ -212,4 +213,104 @@ test('createTextCompletionDigestModel resolves dynamic metadata, strips fences, 
     keyPoints: ['按时提交'],
   });
   await expect(model.generate(samplePrompt)).rejects.toThrow('Model response did not contain valid JSON.');
+});
+
+test('isLoopbackBaseUrl, OpenAI/Gemini edge cases, env precedence, and deterministic formatting', async () => {
+  expect(isLoopbackBaseUrl('http://localhost:11434/v1')).toBe(true);
+  expect(isLoopbackBaseUrl('http://127.0.0.1:8080/v1')).toBe(true);
+  expect(isLoopbackBaseUrl('http://[::1]:11434/v1')).toBe(true);
+  expect(isLoopbackBaseUrl('https://api.deepseek.com/v1')).toBe(false);
+  expect(isLoopbackBaseUrl('not-a-url')).toBe(false);
+
+  let requestedUrl = '';
+  const openAiLocal = createOpenAiCompatibleModel({
+    apiKey: 'local',
+    baseUrl: 'http://127.0.0.1:11434/v1/chat/completions',
+    model: 'qwen2.5:7b',
+    fetchImpl: async (input) => {
+      requestedUrl = String(input);
+      return new Response(JSON.stringify({ choices: [{ message: { content: '   ' } }] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    },
+  });
+  expect(openAiLocal.isExternalCloud).toBe(false);
+  await expect(openAiLocal.generate(samplePrompt)).rejects.toThrow(/empty completion/i);
+  expect(requestedUrl).toBe('http://127.0.0.1:11434/v1/chat/completions');
+
+  const openAiServerErr = createOpenAiCompatibleModel({
+    apiKey: 'sk-1',
+    model: 'gpt-4o-mini',
+    fetchImpl: async () => new Response('upstream error detail', { status: 500 }),
+  });
+  expect(openAiServerErr.isExternalCloud).toBe(true);
+  await expect(openAiServerErr.generate(samplePrompt)).rejects.toMatchObject({
+    status: 500,
+    message: expect.stringContaining('upstream error detail'),
+  });
+
+  let geminiMode: 'fact' | 'empty' | '429' = 'fact';
+  const geminiLocal = createGeminiModel({
+    apiKey: 'AIza-local',
+    baseUrl: 'http://localhost:9000/v1beta',
+    fetchImpl: async () => {
+      if (geminiMode === '429') return new Response('quota', { status: 429 });
+      if (geminiMode === 'empty') {
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [] } }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: '{"facts":{"location":"东上院100"},"keyPoints":["凭学生证入场"]}' }] } }],
+      }), { status: 200 });
+    },
+  });
+  expect(geminiLocal.isExternalCloud).toBe(false);
+  await expect(geminiLocal.extractFactCard!({
+    title: '讲座',
+    publishedAt: '2026-11-22',
+    chunkIndex: 0,
+    totalChunks: 1,
+    chunkText: '地点：东上院100',
+  })).resolves.toEqual({
+    facts: { location: '东上院100' },
+    keyPoints: ['凭学生证入场'],
+  });
+
+  geminiMode = 'empty';
+  await expect(geminiLocal.generate(samplePrompt)).rejects.toThrow(/empty completion/i);
+  geminiMode = '429';
+  await expect(geminiLocal.generate(samplePrompt)).rejects.toMatchObject({ status: 429 });
+
+  expect(createModelFromEnv({
+    OPENAI_API_KEY: 'sk-openai',
+    OPENAI_BASE_URL: 'http://localhost:8000/v1',
+    OPENAI_MODEL: 'gpt-custom',
+  })).toMatchObject({ id: 'openai-compat:gpt-custom', isExternalCloud: false });
+
+  expect(createModelFromEnv({
+    UNIWATCH_LLM_API_KEY: 'sk-uniwatch',
+    UNIWATCH_LLM_MODEL: 'deepseek-chat',
+    OPENAI_API_KEY: 'sk-openai',
+    OPENAI_MODEL: 'gpt-custom',
+  })?.id).toBe('openai-compat:deepseek-chat');
+
+  const deterministic = createDeterministicDigestModel({
+    id: 'custom-det',
+    maxSummaryChars: 20,
+    fallbackSummary: 'https://evil.example/link',
+  });
+  expect(deterministic.id).toBe('custom-det');
+  const draft = await deterministic.generate({
+    instructions: '',
+    preference: '',
+    window: { start: '2026-11-20', end: '2026-11-22' },
+    items: [
+      { id: 'M1', title: 'English', publishedAt: '2026-11-22', bodyText: 'Apply before Friday. Second sentence.', contentScope: 'full_body' },
+      { id: 'M2', title: 'Long', publishedAt: '2026-11-22', bodyText: '这是一个没有标点符号但超过二十个字符限制的长通知正文示例', contentScope: 'full_body' },
+      { id: 'M3', title: 'Empty', publishedAt: '2026-11-22', bodyText: '   ', contentScope: 'partial_body' },
+    ],
+  }) as { items: Array<{ id: string; summary: string }> };
+  expect(draft.items.find((i) => i.id === 'M1')?.summary).toBe('Apply before Friday.');
+  expect(draft.items.find((i) => i.id === 'M2')?.summary).toMatch(/…$/);
+  expect(draft.items.find((i) => i.id === 'M3')?.summary).toBe('详见官方原文。');
 });

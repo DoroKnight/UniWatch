@@ -2,6 +2,25 @@
 
 本文件记录 **UniWatch** 的重要版本变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.2.2] - 2026-12-03
+
+### 修复
+
+- **`@uni-watch/core`**：
+  - `decodeHtmlEntities` 对十进制和十六进制数字字符实体补充 `0..0x10ffff` 码点范围校验，避免畸形网页实体触发 `RangeError`。
+  - `createElectronPageRenderer`（`@uni-watch/core/electron`）修复超时或外部中止先于 `createEphemeralSession` / `createWindow` 完成时的资源泄漏，延迟兑现的会话与窗口会自动清理销毁。
+  - `generateAndPublishDigest` 在大模型推理与事实卡抽取期间新增 `generation_attempts` 租约定时续期心跳（导出 `generationLeaseHeartbeatMs` 及 `leaseHeartbeatMs` 选项），防止超过 30 秒的长耗时生成任务被误判为中断。
+  - 新增同步 `beginRefresh` 事务入口并重整 `TrackerEngine.requestRefresh` 与 `start()` 的 `reopen_catchup` 流程，消除 `scanRunId` 竞态并确保启动补查一致触发 `scan.started` 事件。
+  - 修复 `retryTrackerDigest` 在使用 `updateTrackerPreference(..., { applyToCached: true })` 重生成已发布摘要时未更新 `preferenceVersionId` 的问题。
+
+### 变更
+
+- **`@uni-watch/cli`**：
+  - 无 API 密钥且非 `--replay` 模式下默认回退至 `createDeterministicDigestModel` 零大模型确定性输出，并补齐 `list`、`remove <subscription-id>` 与 `consent <subscription-id> [--revoke]` 命令。
+- **测试分层与 CI**：
+  - 补全底层解析原语（`parsing-primitives.test.ts`）、Electron 渲染器、模型工厂、生命周期引擎、CLI 与适配器测试覆盖。
+  - 基于 Vitest `projects` 将纯内存单元测试（`pnpm test:unit`）与需要绑定 `127.0.0.1` 的回环集成测试（`pnpm test:integration`）分层，并在 CI 矩阵加入 `macos-14`（Node 24）。
+
 ## [0.2.1] - 2026-11-30
 
 ### 新增

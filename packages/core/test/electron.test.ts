@@ -133,3 +133,171 @@ test('createElectronPageRenderer enforces maxBytes and cleans up on timeout or a
   expect(destroyed).toBe(3);
   expect(cleared).toBe(3);
 });
+
+test('createElectronPageRenderer cleans up pre-aborted signals, setup failures, empty results, settle aborts, and late-resolving resources', async () => {
+  let sessionsCreated = 0;
+  let windowsCreated = 0;
+  let cleared = 0;
+  let destroyed = 0;
+
+  const preAborted = new AbortController();
+  preAborted.abort(new Error('already cancelled'));
+  const preAbortRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    async createEphemeralSession() {
+      sessionsCreated += 1;
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    async createWindow() {
+      windowsCreated += 1;
+      return {
+        async loadURL() {},
+        webContents: { async executeJavaScript() { return '<html></html>'; } },
+        destroy() { destroyed += 1; },
+      };
+    },
+  });
+  await expect(preAbortRenderer.render({
+    url: 'https://preaborted.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: preAborted.signal,
+  })).rejects.toThrow(/already cancelled/);
+  expect(sessionsCreated).toBe(0);
+  expect(windowsCreated).toBe(0);
+
+  const sessionFailRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    async createEphemeralSession() {
+      throw new Error('session unavailable');
+    },
+    async createWindow() {
+      windowsCreated += 1;
+      return {
+        async loadURL() {},
+        webContents: { async executeJavaScript() { return '<html></html>'; } },
+        destroy() { destroyed += 1; },
+      };
+    },
+  });
+  await expect(sessionFailRenderer.render({
+    url: 'https://session-fail.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  })).rejects.toThrow(/session unavailable/);
+  expect(windowsCreated).toBe(0);
+
+  const windowFailRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    async createEphemeralSession() {
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    async createWindow() {
+      throw new Error('window creation failed');
+    },
+  });
+  await expect(windowFailRenderer.render({
+    url: 'https://win-fail.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  })).rejects.toThrow(/window creation failed/);
+  expect(cleared).toBe(1);
+
+  const blankOutputRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    async createEphemeralSession() {
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    async createWindow() {
+      return {
+        async loadURL() {},
+        webContents: { async executeJavaScript() { return '   '; } },
+        destroy() { destroyed += 1; },
+      };
+    },
+  });
+  await expect(blankOutputRenderer.render({
+    url: 'https://blank.example.edu.cn/',
+    stage: 'detail',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  })).rejects.toThrow(/did not return HTML content/);
+  expect(destroyed).toBe(1);
+  expect(cleared).toBe(2);
+
+  const settleAbort = new AbortController();
+  const settleAbortRenderer = createElectronPageRenderer({
+    settleDelayMs: 100,
+    async createEphemeralSession() {
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    async createWindow() {
+      return {
+        async loadURL() {
+          setTimeout(() => settleAbort.abort(new Error('aborted during settle')), 10);
+        },
+        webContents: { async executeJavaScript() { return '<html><body>ok</body></html>'; } },
+        destroy() { destroyed += 1; },
+      };
+    },
+  });
+  await expect(settleAbortRenderer.render({
+    url: 'https://settle.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: settleAbort.signal,
+  })).rejects.toThrow(/aborted during settle/);
+  expect(destroyed).toBe(2);
+  expect(cleared).toBe(3);
+
+  // Late-resolving session and window after timeout must still be cleaned up without leaks.
+  let resolveLateSession!: (value: { clearStorageData(): Promise<void> }) => void;
+  let resolveLateWindow!: (value: {
+    webContents: { executeJavaScript(code: string): Promise<unknown> };
+    loadURL(url: string): Promise<void>;
+    destroy(): void;
+  }) => void;
+
+  const lateSessionRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    timeoutMs: 15,
+    createEphemeralSession: () => new Promise((resolve) => { resolveLateSession = resolve; }),
+    createWindow: async () => {
+      throw new Error('should not reach createWindow');
+    },
+  });
+  await expect(lateSessionRenderer.render({
+    url: 'https://late-session.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  })).rejects.toThrow(/timed out/i);
+  resolveLateSession({ async clearStorageData() { cleared += 1; } });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(cleared).toBe(4);
+
+  const lateWindowRenderer = createElectronPageRenderer({
+    settleDelayMs: 0,
+    timeoutMs: 15,
+    async createEphemeralSession() {
+      return { async clearStorageData() { cleared += 1; } };
+    },
+    createWindow: () => new Promise((resolve) => { resolveLateWindow = resolve; }),
+  });
+  await expect(lateWindowRenderer.render({
+    url: 'https://late-window.example.edu.cn/',
+    stage: 'list',
+    html: '<html></html>',
+    signal: new AbortController().signal,
+  })).rejects.toThrow(/timed out/i);
+  resolveLateWindow({
+    async loadURL() {},
+    webContents: { async executeJavaScript() { return '<html></html>'; } },
+    destroy() { destroyed += 1; },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(destroyed).toBe(3);
+  expect(cleared).toBe(5);
+});

@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import {
-  beginSubscription, createModelFromEnv, createPageFetcher, failInitialScan, openTrackerDatabase,
-  readActiveDigest, readTrackerStatus, refreshTracker, retryTrackerDigest, runInitialScan,
+  beginSubscription, createDeterministicDigestModel, createModelFromEnv, createPageFetcher, failInitialScan,
+  grantExternalLlmConsent, listTrackerSubscriptions, openTrackerDatabase, readActiveDigest, readTrackerStatus,
+  refreshTracker, retryTrackerDigest, revokeExternalLlmConsent, runInitialScan, unsubscribeTracker,
   updateTrackerPreference,
   type DigestModel, type InitialScanJob, type RunInitialScanOptions, type TrackerDatabase,
 } from '@uni-watch/core';
@@ -27,12 +28,15 @@ const usage = [
   '  add <url> [--pref <text>] [--timezone <IANA zone>] [--foreground] [--live-model]',
   '  refresh <subscription-id> [--live-model]',
   '  pref <subscription-id> <text> [--apply-to-cached]',
+  '  list',
   '  status <subscription-id>',
   '  show <subscription-id> [--json] [--as-of <ISO timestamp>]',
   '  retry <subscription-id> [--live-model]',
+  '  consent <subscription-id> [--revoke]',
+  '  remove <subscription-id>',
   '',
   'Live LLM config: set UNIWATCH_LLM_API_KEY (+ UNIWATCH_LLM_BASE_URL, UNIWATCH_LLM_MODEL) or GEMINI_API_KEY in .env or environment.',
-  'Without an API key (or in --replay mode unless --live-model is set), a local mock model is used.',
+  'Without an API key (and outside --replay mode unless --live-model is set), a zero-LLM deterministic digest model is used.',
   'Replay-only add and refresh options: --replay <http://127.0.0.1:port> --anchor <ISO timestamp> --mock-429',
   'Default database: .local/uniwatch.sqlite',
 ].join('\n') + '\n';
@@ -86,7 +90,7 @@ function selectModel(options: { replayOrigin?: string; mock429?: boolean; liveMo
   if (options.liveModel) {
     throw new Error('No LLM API key configured. Fill UNIWATCH_LLM_API_KEY (or GEMINI_API_KEY) in .env.');
   }
-  return mockModel(false);
+  return createDeterministicDigestModel();
 }
 
 async function runWithScanOptions<T>(
@@ -133,6 +137,7 @@ export async function runCli(args: readonly string[], host: CliHost): Promise<nu
       anchor: { type: 'string' },
       'as-of': { type: 'string' },
       'apply-to-cached': { type: 'boolean' },
+      revoke: { type: 'boolean' },
       'live-model': { type: 'boolean' },
       'mock-429': { type: 'boolean' },
       foreground: { type: 'boolean' },
@@ -148,10 +153,16 @@ export async function runCli(args: readonly string[], host: CliHost): Promise<nu
   const add = command === 'add';
   const refresh = command === 'refresh';
   const prefCmd = command === 'pref';
+  const listCmd = command === 'list';
+  const removeCmd = command === 'remove';
+  const consentCmd = command === 'consent';
   const scans = add || refresh || worker;
-  const supported = scans || prefCmd || command === 'status' || command === 'show' || command === 'retry';
+  const supported = scans || prefCmd || listCmd || removeCmd || consentCmd ||
+    command === 'status' || command === 'show' || command === 'retry';
+  const needsZeroArgs = listCmd;
   const needsSecondArg = worker || prefCmd;
-  if (!supported || !subject || extra.length > 0 || needsSecondArg !== (secondArg !== undefined)) {
+  if (!supported || extra.length > 0 ||
+    (needsZeroArgs ? subject !== undefined : (!subject || needsSecondArg !== (secondArg !== undefined)))) {
     throw new Error('Unknown argument. Run uniwatch --help for usage.');
   }
   if ((!add && (values.pref !== undefined || values.timezone !== undefined || values.foreground)) ||
@@ -160,6 +171,7 @@ export async function runCli(args: readonly string[], host: CliHost): Promise<nu
     (values.json && command !== 'show') ||
     (values['as-of'] !== undefined && command !== 'show') ||
     (values['apply-to-cached'] && !prefCmd) ||
+    (values.revoke && !consentCmd) ||
     (values['live-model'] && !scans && command !== 'retry')) {
     throw new Error('An option is not supported for this command.');
   }
@@ -197,7 +209,7 @@ export async function runCli(args: readonly string[], host: CliHost): Promise<nu
     }
     if (worker) {
       await runWorker(db, {
-        subscriptionId: subject, scanRunId: secondArg!, dbPath, replayOrigin,
+        subscriptionId: subject!, scanRunId: secondArg!, dbPath, replayOrigin,
         mock429: values['mock-429'], liveModel: values['live-model'],
       });
       return 0;
@@ -205,7 +217,7 @@ export async function runCli(args: readonly string[], host: CliHost): Promise<nu
     if (refresh) {
       const job = await runWithScanOptions(
         db,
-        { subscriptionId: subject, replayOrigin, mock429: values['mock-429'], liveModel: values['live-model'] },
+        { subscriptionId: subject!, replayOrigin, mock429: values['mock-429'], liveModel: values['live-model'] },
         (options) => refreshTracker(db, { ...options, scanAnchorUtc: values.anchor }),
       );
       if (!job) return 1;
@@ -213,20 +225,35 @@ export async function runCli(args: readonly string[], host: CliHost): Promise<nu
       return 0;
     }
     if (prefCmd) {
-      const updated = updateTrackerPreference(db, subject, secondArg!, {
+      const updated = updateTrackerPreference(db, subject!, secondArg!, {
         applyToCached: values['apply-to-cached'],
       });
       writeJson(updated);
       return 0;
     }
+    if (listCmd) {
+      writeJson(listTrackerSubscriptions(db));
+      return 0;
+    }
+    if (removeCmd) {
+      unsubscribeTracker(db, subject!);
+      writeJson({ subscriptionId: subject, removed: true });
+      return 0;
+    }
+    if (consentCmd) {
+      if (values.revoke) revokeExternalLlmConsent(db, subject!);
+      else grantExternalLlmConsent(db, subject!);
+      writeJson({ subscriptionId: subject, externalLlmConsent: !values.revoke });
+      return 0;
+    }
     if (command === 'status') {
-      const status = readTrackerStatus(db, subject);
+      const status = readTrackerStatus(db, subject!);
       if (!status) throw new Error('Unknown subscription.');
       writeJson(status);
       return 0;
     }
     if (command === 'show') {
-      const digest = readActiveDigest(db, subject, values['as-of'] ? { asOfUtc: values['as-of'] } : undefined);
+      const digest = readActiveDigest(db, subject!, values['as-of'] ? { asOfUtc: values['as-of'] } : undefined);
       if (!digest) throw new Error('No digest has been published for this subscription.');
       if (values.json) writeJson(digest);
       else host.write(digest.fullMarkdown);
@@ -234,11 +261,11 @@ export async function runCli(args: readonly string[], host: CliHost): Promise<nu
     }
     const latestModel = db.prepare<[string], { modelId: string }>(`
       SELECT model_id AS modelId FROM digests WHERE subscription_id = ? ORDER BY rowid DESC LIMIT 1
-    `).get(subject)?.modelId;
+    `).get(subject!)?.modelId;
     const retryModel = !values['live-model'] && latestModel === 'mock'
       ? mockModel(false)
       : selectModel({ liveModel: values['live-model'] });
-    const result = await retryTrackerDigest(db, subject, retryModel);
+    const result = await retryTrackerDigest(db, subject!, retryModel);
     writeJson(result);
     return result.status === 'ready' ? 0 : 1;
   } finally {

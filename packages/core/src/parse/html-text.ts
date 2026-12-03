@@ -33,11 +33,15 @@ export function decodeHtmlEntities(input: string): string {
     .replace(/&(?:#(\d+)|#x([0-9a-fA-F]+)|([a-zA-Z]+));/g, (full, dec, hex, named) => {
       if (dec !== undefined) {
         const code = Number.parseInt(dec, 10);
-        return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+          ? String.fromCodePoint(code)
+          : full;
       }
       if (hex !== undefined) {
         const code = Number.parseInt(hex, 16);
-        return Number.isFinite(code) ? String.fromCodePoint(code) : full;
+        return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+          ? String.fromCodePoint(code)
+          : full;
       }
       const key = String(named).toLowerCase();
       return NAMED_ENTITIES[key] ?? full;

@@ -16,6 +16,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         node: [22, 24]
+        include:
+          - os: macos-14
+            node: 24
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -27,8 +30,8 @@ jobs:
       - uses: pnpm/action-setup@v6.1.1
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm test
-      - run: pnpm test:cli
+      - run: pnpm test:unit
+      - run: pnpm test:integration
       - run: >-
           pnpm --filter @uni-watch/core exec node --input-type=module -e
           "import { createTrackerEngine, openTrackerDatabase } from '@uni-watch/core'; import { createElectronPageRenderer } from '@uni-watch/core/electron'; if (typeof createTrackerEngine !== 'function' || typeof openTrackerDatabase !== 'function' || typeof createElectronPageRenderer !== 'function') process.exit(1)"

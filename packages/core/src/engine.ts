@@ -32,11 +32,11 @@ import {
   type TrackerDatabase,
 } from './storage/sqlite-store.ts';
 import {
+  beginRefresh,
   beginSubscription,
   listTrackerSubscriptions,
   readTrackerStatus,
   recoverPendingGeneration,
-  refreshTracker,
   retryTrackerDigest,
   runInitialScan,
   unsubscribeTracker,
@@ -387,34 +387,19 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
         if (options.autoRefreshOnStart !== false && !activeScans.has(sub.subscriptionId)) {
           const trigger = 'reopen_catchup' as const;
           const anchorUtc = new Date((options.clock ?? Date.now)()).toISOString();
-          const controller = new AbortController();
-          const done = (async () => {
-            try {
-              const job = await refreshTracker(db, {
-                subscriptionId: sub.subscriptionId,
-                trigger,
-                scanAnchorUtc: anchorUtc,
-                ...runOptionsFor(sub.subscriptionId, controller.signal),
-              });
-              observeScanOutcome(job.subscriptionId, job.scanRunId);
-            } catch (error) {
-              if (!closed && !controller.signal.aborted) {
-                emit('scan.failed', {
-                  subscriptionId: sub.subscriptionId,
-                  scanRunId: sub.scan?.id ?? '',
-                  stage: 'acquire',
-                  errorCode: 'unexpected_error',
-                  message: error instanceof Error ? error.message : 'Catch-up scan failed.',
-                  canRetryModelOnly: false,
-                });
-              }
-            } finally {
-              if (activeScans.get(sub.subscriptionId)?.controller === controller) {
-                activeScans.delete(sub.subscriptionId);
-              }
-            }
-          })();
-          activeScans.set(sub.subscriptionId, { controller, done });
+          try {
+            const job = beginRefresh(db, {
+              subscriptionId: sub.subscriptionId,
+              trigger,
+              scanAnchorUtc: anchorUtc,
+              clock: options.clock,
+            });
+            trackScan(job, trigger, (signal) =>
+              runInitialScan(db, { ...job, ...runOptionsFor(sub.subscriptionId, signal) }),
+            );
+          } catch {
+            // Skip duplicate catch-up if another process already holds an active scan or anchor precedes last scan.
+          }
         }
       }
     },
@@ -440,41 +425,15 @@ export function createTrackerEngine(options: TrackerEngineOptions): TrackerEngin
       }
       const trigger = opts?.trigger ?? 'manual';
       const scanAnchorUtc = opts?.scanAnchorUtc ?? new Date((options.clock ?? Date.now)()).toISOString();
-      // Launch non-blocking refresh and return once scan_run row is created inside refreshTracker,
-      // Wait: refreshTracker inserts the scan_run synchronously then awaits runInitialScan;
-      // so we start refreshTracker asynchronously and capture the created scanRunId after synchronous pre-await setup.
-      const controller = new AbortController();
-      const promise = refreshTracker(db, {
+      const job = beginRefresh(db, {
         subscriptionId,
         trigger,
         scanAnchorUtc,
-        ...runOptionsFor(subscriptionId, controller.signal),
+        clock: options.clock,
       });
-      const created = readTrackerStatus(db, subscriptionId)?.scan;
-      const job: InitialScanJob = { subscriptionId, scanRunId: created?.id ?? '' };
-      emit('scan.started', { subscriptionId, scanRunId: job.scanRunId, trigger });
-      const done = (async () => {
-        try {
-          const completedJob = await promise;
-          observeScanOutcome(completedJob.subscriptionId, completedJob.scanRunId);
-        } catch (error) {
-          if (!closed && !controller.signal.aborted) {
-            emit('scan.failed', {
-              subscriptionId,
-              scanRunId: job.scanRunId,
-              stage: 'acquire',
-              errorCode: 'unexpected_error',
-              message: error instanceof Error ? error.message : 'Refresh failed.',
-              canRetryModelOnly: false,
-            });
-          }
-        } finally {
-          if (activeScans.get(subscriptionId)?.controller === controller) {
-            activeScans.delete(subscriptionId);
-          }
-        }
-      })();
-      activeScans.set(subscriptionId, { controller, done });
+      trackScan(job, trigger, (signal) =>
+        runInitialScan(db, { ...job, ...runOptionsFor(subscriptionId, signal) }),
+      );
       return job;
     },
 
