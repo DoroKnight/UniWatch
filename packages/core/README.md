@@ -47,9 +47,9 @@ await engine.pauseAndShutdown();
 Use `@uni-watch/core/electron` to plug in an isolated, non-persistent sandboxed `BrowserWindow` renderer without coupling `@uni-watch/core` to Electron binaries:
 
 ```ts
-import { session, BrowserWindow } from 'electron';
+import { BrowserWindow, powerMonitor, session } from 'electron';
 import { createTrackerEngine } from '@uni-watch/core';
-import { createElectronPageRenderer } from '@uni-watch/core/electron';
+import { bindElectronPowerMonitor, createElectronPageRenderer } from '@uni-watch/core/electron';
 
 const pageRenderer = createElectronPageRenderer({
   createEphemeralSession: async (partition) => session.fromPartition(partition),
@@ -60,9 +60,13 @@ const engine = createTrackerEngine({
   dbPath,
   model,
   pageRenderer,
+  // Optional built-in periodic polling (disabled by default; 30m default / 5m min / 6h backoff cap):
+  polling: { enabled: true },
   // Recommended inside packaged app.asar unless worker files are unpacked:
   parseWorkerMode: 'inline',
 });
+
+const unbindPower = bindElectronPowerMonitor(powerMonitor, engine);
 ```
 
 ## Documentation

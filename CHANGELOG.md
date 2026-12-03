@@ -2,6 +2,27 @@
 
 本文件记录 **UniWatch** 的重要版本变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.3.0] - 2026-12-03
+
+### 新增
+
+- **`@uni-watch/core`**：
+  - 新增内置周期轮询调度器（`createPollingScheduler`），默认关闭、默认间隔 30 分钟、硬性最小下限 5 分钟、最大退避上限 6 小时并采用 Bounded Full Jitter 指数退避；支持 `maxConcurrentPolls` 并发门控、`auth_required` 与 `consent_required` 受阻自动暂停与恢复，以及系统休眠唤醒后的追赶重扫。
+  - `TrackerEngine` 新增 `scan.completed`、`polling.paused`、`polling.resumed` 事件及 `getPollingStatus`、`configurePolling`、`pausePolling`、`resumePolling`、`notifyPowerSuspend`、`notifyPowerResume` 方法。
+  - `@uni-watch/core/electron` 新增 `bindElectronPowerMonitor`，幂等绑定并在退出时解绑 Electron `powerMonitor` 的 `suspend` / `resume` 事件，并在引擎关闭后静默忽略迟到电源事件。
+- **`@uni-watch/dela-adapter`**：
+  - 透传 `polling` 轮询策略，自动绑定并在 `onAppBeforeQuit` 时解绑可选 `powerMonitor`，并暴露 `onScanCompleted`、`onPollingPaused`、`onPollingResumed` 回调与轮询/电源控制方法。
+- **`@uni-watch/cli`**：
+  - 新增 `uniwatch serve --stdio` JSON-RPC 2.0 按行 JSON 桥接模式（支持 `--poll`、`--poll-interval-ms`、`--no-auto-refresh`、`--replay`、`--mock-429`、`--live-model`），实时推送 `event/ready` 与 `event/*` 生命周期事件，便于桌面端与跨语言宿主集成。
+
+### 重构与修复
+
+- **`@uni-watch/core`**：
+  - 将 `list-parser.ts` 拆分为 7 个职责清晰的子模块（`list/feed-parser`、`list/channel-discovery`、`list/dom-pruner`、`list/list-date`、`list/record-miner`、`list/section-balancer`、`list/types`），主入口精简至 89 行编排层，并补充子模块单元测试。
+  - 修复详情页 `h3` 署名行与日期前缀署名提取及留出集摘要标题追踪校验；完成 `r16` 零重叠在线独立首盲验证（16 所全新高校、0 重叠，`passed = true`，静态召回 99.00%、动态召回 100.00%、误收 0.00%）。
+- **`@uni-watch/cli`**：
+  - 抽离独立模型选择模块 `model.ts` 与多站回放抓取器 `createServeReplayFetcher`，保持既有单次 CLI 命令完全兼容。
+
 ## [0.2.2] - 2026-12-03
 
 ### 修复

@@ -16,7 +16,7 @@
 ```json
 {
   "dependencies": {
-    "@uni-watch/core": "0.2.2"
+    "@uni-watch/core": "0.3.0"
   }
 }
 ```
@@ -27,7 +27,7 @@ Dela 使用 pnpm 12 并启用了包冷却期校验，需将已发布的版本加
 
 ```yaml
 minimumReleaseAgeExclude:
-  - '@uni-watch/core@0.2.2'
+  - '@uni-watch/core@0.3.0'
 ```
 
 ### 2.3 `vite.main.config.ts`
@@ -57,10 +57,10 @@ rolldownOptions: {
 - **ASAR Worker 线程兼容**：打包进 `app.asar` 时，Node `worker_threads` 在 asar 内加载外部模块容易出现路径或子依赖解析问题。接入初期建议显式设置 `parseWorkerMode: 'inline'`：
 
 ```ts
-import { app, BrowserWindow, session } from 'electron';
+import { app, BrowserWindow, powerMonitor, session } from 'electron';
 import { join } from 'node:path';
 import { createTrackerEngine } from '@uni-watch/core';
-import { createElectronPageRenderer } from '@uni-watch/core/electron';
+import { bindElectronPowerMonitor, createElectronPageRenderer } from '@uni-watch/core/electron';
 
 const pageRenderer = createElectronPageRenderer({
   createEphemeralSession: async (partition) => session.fromPartition(partition),
@@ -73,7 +73,12 @@ const engine = createTrackerEngine({
   pageRenderer,
   parseWorkerMode: 'inline',
   network: { allowFakeIpProxy: true },
+  // 可选开启内置周期轮询（默认关闭、默认 30 分钟、最小 5 分钟、最大退避 6 小时）：
+  // polling: { enabled: true },
 });
+
+const unbindPowerMonitor = bindElectronPowerMonitor(powerMonitor, engine);
+// app.on('before-quit', async () => { unbindPowerMonitor(); await engine.pauseAndShutdown(); });
 ```
 
 若后续希望在安装版中启用后台解析线程池，需在 `electron-builder.yml` 的 `asarUnpack` 中解包 `@uni-watch/core` 与 `cheerio` 后再实测切换为 `'worker'`。
