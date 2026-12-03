@@ -1862,3 +1862,56 @@ test('keeps static profile/alumni/faculty links in navigationLinks while filteri
     'https://www.cs.sjtu.edu.cn/exploration.html',
   ]);
 });
+
+test('extracts nested featured image+text card beside direct ul and retains homepage 媒体栏目 portal columns', () => {
+  const bsuLike = parseListPage({
+    finalUrl: 'https://www.bsu.edu.cn/',
+    contentType: 'text/html',
+    body: `<!doctype html><html><body>
+      <div class="col lf">
+        <div class="listTitle"><span class="more"><a href="kxyjsy/index.htm">更多</a></span><h2><a href="kxyjsy/index.htm">科学研究</a></h2></div>
+        <div class="BSU-con02 clear">
+          <div class="item-info02">
+            <div class="item-img02">
+              <a class="imgResponsive" href="kxyjsy/ca38983e443a4348b92324d22f007553.htm"><img src="images/pic.png" alt=""></a>
+            </div>
+            <div class="item-txt02 clear">
+              <h3><a href="kxyjsy/ca38983e443a4348b92324d22f007553.htm">《老年人居家健身科学指导》入选优秀科普图书</a></h3>
+              <p>近日评选结果揭晓。</p>
+              <span class="item-date02"> 2026-11-24</span>
+            </div>
+          </div>
+          <ul class="BSU-list02">
+            <li><a href="kxyjsy/f40451b344ae404dbaf680b3b9a3313e.htm">科普中国行获奖</a><span class="time">2026-11-20</span></li>
+            <li><a href="kxyjsy/d9e3875657fa4ef297c0979fa5753d79.htm">创新创业成果展</a><span class="time">2026-11-18</span></li>
+          </ul>
+        </div>
+      </div>
+    </body></html>`,
+  });
+  expect(bsuLike.items.find((item) => item.url.endsWith('ca38983e443a4348b92324d22f007553.htm'))).toMatchObject({
+    title: '《老年人居家健身科学指导》入选优秀科普图书',
+    publishedAt: '2026-11-24',
+  });
+
+  const lnuLike = parseListPage({
+    finalUrl: 'https://www.lnu.edu.cn/',
+    contentType: 'text/html',
+    body: `<!doctype html><html><body>
+      <div class="w1400">
+        <div class="ty1 fl">
+          <div class="ty_tit"><h1>通知公告</h1><a href="tzgg.htm">查看更多</a></div>
+          <ul><li><span>2026-11-23</span><a href="info/15026/85035.htm">学校通知一</a></li></ul>
+        </div>
+        <div class="ty1 fr">
+          <div class="ty_tit"><h1>媒体辽大</h1><a href="mtld.htm">查看更多</a></div>
+          <ul><li><span>2026-11-23</span><a href="info/15110/85034.htm">辽宁日报 | 加快建设现代化产业体系</a></li></ul>
+        </div>
+      </div>
+    </body></html>`,
+  });
+  expect(lnuLike.items.find((item) => item.url.endsWith('/info/15110/85034.htm'))).toMatchObject({
+    title: '辽宁日报 | 加快建设现代化产业体系',
+    publishedAt: '2026-11-23',
+  });
+});

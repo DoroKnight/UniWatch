@@ -124,15 +124,24 @@ async function readCapture(root: URL, siteId: string) {
     captureSha256: hash.digest('hex') };
 }
 
+function inlineText(value: string): string {
+  return value.replace(/\s+/g, ' ').replace(/([\\*_\[\]()<>#~|!&:.\x60])/g, '\\$1').trim();
+}
+
 function verifyDigestTrace(
   digest: DigestPublication | undefined, snapshot: AcquisitionSnapshot | undefined, officialUrls: readonly string[],
 ) {
-  if (!digest || !Array.isArray(digest.brief.items) || digest.brief.confirmedCount !== officialUrls.length ||
+  const discoveredCount = digest && typeof (digest.brief as { discoveredCount?: unknown }).discoveredCount === 'number'
+    ? (digest.brief as { discoveredCount: number }).discoveredCount
+    : digest?.brief?.confirmedCount;
+  if (!digest || !Array.isArray(digest.brief.items) || discoveredCount !== officialUrls.length ||
     digest.brief.items.length !== officialUrls.length || digest.citedMessageIds.length !== officialUrls.length ||
     !snapshot) return false;
   const remaining = new Set(officialUrls);
   const references = new Set(digest.citedMessageIds);
   const bindings = new Map(packDigestPrompt(snapshot, '').materials.map((item) => [item.id, item]));
+  const sections = digest.fullMarkdown.split(/^### /m).slice(1);
+  const consumedSections = new Set<number>();
   for (const raw of digest.brief.items) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
     const { id, title, fullReference } = raw as { id?: unknown; title?: unknown; fullReference?: unknown };
@@ -140,9 +149,20 @@ function verifyDigestTrace(
       !references.delete(id)) return false;
     const binding = bindings.get(id);
     if (!binding || binding.title !== title) return false;
-    const section = digest.fullMarkdown.split(/^### /m).find((part) => part.startsWith(id + '\n'));
-    const official = section?.match(/^\- \[查看原文\]\(<([^<>\n]+)>\)$/m)?.[1];
-    if (official !== binding.originalUrl || !remaining.delete(official)) return false;
+    const legacyHeading = id;
+    const publishedAt = typeof binding.publishedAt === 'string' ? binding.publishedAt : '';
+    const currentHeading = `${inlineText(binding.title)}（${publishedAt}）`;
+    const expectedLinkUrl = binding.originalUrl.replace(/[<>\s]/g, encodeURIComponent);
+    const sectionIndex = sections.findIndex((part, index) => {
+      if (consumedSections.has(index)) return false;
+      const firstNewline = part.indexOf('\n');
+      const heading = (firstNewline === -1 ? part : part.slice(0, firstNewline)).replace(/\r$/, '');
+      if (heading !== legacyHeading && heading !== currentHeading) return false;
+      const official = part.match(/^\- \[查看原文\]\(<([^<>\n]+)>\)$/m)?.[1];
+      return official === expectedLinkUrl;
+    });
+    if (sectionIndex === -1 || !remaining.delete(binding.originalUrl)) return false;
+    consumedSections.add(sectionIndex);
   }
   return remaining.size === 0 && references.size === 0;
 }

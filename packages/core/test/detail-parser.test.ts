@@ -655,3 +655,35 @@ test('records 宣讲日期 into eventDates without treating it as publication da
   expect(verifyPublicationDate(parsed.dateEvidence, siteTimezone)).toEqual({ publishedAt: null });
   expect(parsed.eventDates).toEqual(['2026-11-25']);
 });
+
+test('extracts leading date + source byline inside h3 metadata heading while rejecting event schedule headings', () => {
+  const siteTimezone = 'Asia/Shanghai';
+  const parsed = parseDetailPage({
+    finalUrl: 'https://www.lnu.edu.cn/info/15110/85034.htm',
+    body: `<!doctype html><html><head><title>媒体辽大</title></head><body>
+      <div class="content">
+        <h2>辽宁日报 | 加快建设现代化产业体系</h2>
+        <h3>2026-11-23 16:51 &nbsp; 来源：辽宁日报</h3>
+        <div id="vsb_content"><p>推动科技创新与产业创新深度融合，加快培育新质生产力。</p></div>
+      </div>
+    </body></html>`,
+  });
+
+  expect(parsed.title).toBe('辽宁日报 | 加快建设现代化产业体系');
+  expect(verifyPublicationDate(parsed.dateEvidence, siteTimezone)).toEqual({
+    publishedAt: '2026-11-23',
+    publishedEvidence: 'detail:metadata',
+  });
+
+  const eventHeading = parseDetailPage({
+    finalUrl: 'https://www.campus.example/info/999.htm',
+    body: `<!doctype html><html><body>
+      <div class="content">
+        <h2>名家讲坛通知</h2>
+        <h3>2026-11-25 14:30 讲座时间：2026-11-25</h3>
+        <div id="vsb_content"><p>欢迎同学们按时参加现场学术交流。</p></div>
+      </div>
+    </body></html>`,
+  });
+  expect(verifyPublicationDate(eventHeading.dateEvidence, siteTimezone)).toEqual({ publishedAt: null });
+});

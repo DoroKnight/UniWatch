@@ -350,7 +350,7 @@ export function parseDetailPage(input: {
     }
   }
   const headers = $(headerNodes);
-  const labelElements = 'p, span, time, div, i, em, li, h4, h5, h6';
+  const labelElements = 'p, span, time, div, i, em, li, h3, h4, h5, h6';
   const headerFields = new Set(headers.filter(labelElements).add(headers.find(labelElements)).toArray());
   const footers = $(footerNodes);
   const footerFields = new Set(footers.filter(labelElements).add(footers.find(labelElements)).toArray());
@@ -423,12 +423,17 @@ export function parseDetailPage(input: {
         if (leafDates.size === 1) {
           const [uniqueDate] = leafDates;
           if (uniqueDate) dateEvidence.push({ source: 'detail:metadata', value: uniqueDate });
+        } else if (leafDates.size === 0 && ARTICLE_BYLINE_CUE_RE.test(text)) {
+          const leadingBylineDate = /^(\d{4}\s*[-./年]\s*\d{1,2}\s*[-./月]\s*\d{1,2}\s*日?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?)\s+(?:来源|作者|编辑|发布人|点击|浏览|阅读)/.exec(text)?.[1];
+          if (leadingBylineDate) {
+            dateEvidence.push({ source: 'detail:metadata', value: leadingBylineDate });
+          }
         }
       }
     }
   }
 
-  const bylineHeadingPattern = /^[[\[【]?\s*(?:作者|来源|编辑|发布时间|发布日期|发表时间|发表日期|审核|责编)\s*[：:]/;
+  const bylineHeadingPattern = /^(?:[\[【]?\s*(?:作者|来源|编辑|发布时间|发布日期|发表时间|发表日期|审核|责编)\s*[：:]|\d{4}\s*[-./年]\s*\d{1,2}\s*[-./月]\s*\d{1,2}\s*日?(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?\s+(?:来源|作者|编辑|发布人|点击|浏览|阅读))/;
   let title = '';
   for (const selector of titleSelectors) {
     const heading = vicinity?.find(selector).filter((_, el) => {
