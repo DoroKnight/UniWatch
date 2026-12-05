@@ -23,3 +23,9 @@ UniWatch 是一个**本地优先（Local-First）**的信息追踪与摘要框�
 - **本地模型与云端模型区分**：框架自动识别 `localhost`、`127.0.0.1`、`::1` 等本机回环端点；使用本机模型时可直接生成摘要。
 - **外发前知情同意门禁**：当待摘要内容包含 `authenticated` 受限正文且目标模型为外部云端服务时，框架默认以 `consent_required` 阻断发送（发起 `0` 次模型请求），直至宿主应用通过 `grantExternalLlmConsent` 明确记录用户授权。
 - **动态渲染隔离**：宿主接入渲染器时，公开动态页面的浏览器渲染强制使用一次性非持久分区，与用户校园登录会话完全物理隔离。
+
+## 4. 微信公众号授权与防泄露边界
+
+- **极窄路径与方法白名单**：`createWeChatAuthSessionResolver`（及 `@uni-watch/core/electron` 中的 `createElectronWeChatAuthBridge`）仅对已订阅官网直指的 `https://mp.weixin.qq.com/s/...` 或 `https://mp.weixin.qq.com/s?__biz=...&mid=...&sn=...` 发起 `GET` 只读请求，显式阻断 `/cgi-bin/`、`/mp/profile_ext`、`wx.qq.com`、`pay.weixin.qq.com` 等个人消息、账号与支付域。
+- **凭据零落盘与双端脱敏**：微信授权会话严格停留在宿主隔离分区（`persist:uniwatch-wx-*` / `uniwatch-wx-*`）中；核心引擎剥离请求端 `Cookie`/`Authorization`、响应端 `Set-Cookie`，并剔除 URL 中的 `pass_ticket`、`uin`、`key`、`chksm`、`poc_token`、`scene` 等会话与追踪参数；解析阶段线性剥离 `<script>`/`<style>` 与二维码、评论、点赞容器，仅提取标题、正文文本与发布时间。
+- **单并发限流与 D4 外发门禁**：授权微信请求强制单并发、最小请求间隔及窗口配额限制；遇到风控验证页（`/mp/wappoc_appmsgcaptcha` 或内联“环境异常”页）立即中止并返回 `verification_required`；经授权会话获取的正文标记为 `authenticated`，发往外部云端模型前受 `consent_required` 门禁保护。

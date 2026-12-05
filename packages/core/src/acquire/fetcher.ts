@@ -4,7 +4,7 @@ import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import { classifySiteLink, normalizeHttpUrl, type SiteScope } from '../scope/site-scope.ts';
 
-import { isVerificationPage } from './verification-page.ts';
+import { isVerificationPage, isWeChatArticleUrl, isWeChatVerificationHtml } from './verification-page.ts';
 
 export type FetchPurpose = 'discover' | 'list' | 'detail';
 
@@ -169,6 +169,7 @@ export interface PageFetcher {
 const DEFAULT_USER_AGENT = 'UniWatch/0.1';
 const DEFAULT_TIMEOUT_MS = 15_000;
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
+const WECHAT_ARTICLE_MAX_BYTES = 6 * 1024 * 1024;
 const DEFAULT_MAX_REDIRECTS = 5;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const AUTH_LOGIN_REDIRECT_RE = /(?:jaccount|cas\/login|\/oauth|\/sso\b|\/login\b|signin|auth\/login)/i;
@@ -463,6 +464,7 @@ export function createPageFetcher(options: PageFetcherOptions = {}): PageFetcher
   const userAgent = options.userAgent ?? DEFAULT_USER_AGENT;
   const defaultTimeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const defaultMaxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
+  const hasExplicitDefaultMaxBytes = options.maxBytes !== undefined;
   const defaultMaxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
   const now = options.now ?? (() => new Date());
   const resolveHost = options.network?.resolveHost ?? defaultResolveHost;
@@ -496,7 +498,6 @@ export function createPageFetcher(options: PageFetcherOptions = {}): PageFetcher
 
       const initialUrl = currentUrl;
       const timeoutMs = request.timeoutMs ?? defaultTimeoutMs;
-      const maxBytes = request.maxBytes ?? defaultMaxBytes;
       const maxRedirects = request.maxRedirects ?? defaultMaxRedirects;
       const classificationKind = request.purpose === 'detail' ? 'notice' : 'navigation';
       const maxExternalHops = Math.min(Math.max(request.externalDetail?.maxHops ?? 1, 0), 1);
@@ -786,15 +787,20 @@ export function createPageFetcher(options: PageFetcherOptions = {}): PageFetcher
             );
           }
 
-          // 7. Reject upfront if Content-Length exceeds maxBytes.
+          // 7. Reject upfront if Content-Length exceeds effectiveMaxBytes (6 MiB for WeChat articles unless capped).
+          const effectiveMaxBytes = request.maxBytes ?? (
+            hasExplicitDefaultMaxBytes
+              ? defaultMaxBytes
+              : (isWeChatArticleUrl(currentUrl) ? WECHAT_ARTICLE_MAX_BYTES : defaultMaxBytes)
+          );
           const rawLength = getHeader(response.headers, 'content-length');
           if (rawLength !== undefined) {
             const declaredLength = Number(rawLength);
-            if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+            if (Number.isFinite(declaredLength) && declaredLength > effectiveMaxBytes) {
               response.abort?.();
               throw new FetchError(
                 'response_too_large',
-                `Response Content-Length (${declaredLength}) exceeds ${maxBytes} bytes: ${currentUrl.href}`,
+                `Response Content-Length (${declaredLength}) exceeds ${effectiveMaxBytes} bytes: ${currentUrl.href}`,
                 { url: currentUrl.href, httpStatus: response.status },
               );
             }
@@ -811,11 +817,11 @@ export function createPageFetcher(options: PageFetcherOptions = {}): PageFetcher
                   throw toAbortOrNetworkError(currentUrl.href);
                 }
                 totalBytes += chunk.byteLength;
-                if (totalBytes > maxBytes) {
+                if (totalBytes > effectiveMaxBytes) {
                   response.abort?.();
                   throw new FetchError(
                     'response_too_large',
-                    `Response body exceeded ${maxBytes} byte streaming limit: ${currentUrl.href}`,
+                    `Response body exceeded ${effectiveMaxBytes} byte streaming limit: ${currentUrl.href}`,
                     { url: currentUrl.href, httpStatus: response.status },
                   );
                 }
@@ -828,6 +834,12 @@ export function createPageFetcher(options: PageFetcherOptions = {}): PageFetcher
           }
 
           const body = decodeBody(Buffer.concat(chunks, totalBytes), charset);
+          if (isWeChatVerificationHtml(currentUrl, body)) {
+            throw new FetchError('verification_required', 'The WeChat page requires human verification.', {
+              url: initialUrl.href,
+              httpStatus: response.status,
+            });
+          }
           return {
             status: 'ok',
             httpStatus: response.status,

@@ -1,4 +1,5 @@
 import { load } from 'cheerio';
+import { isWeChatArticleUrl } from '../acquire/verification-page.ts';
 import { normalizeScopedHttpUrl } from '../scope/site-scope.ts';
 import {
   labelledPublicationValue, parseDateStringToYmd, parseStandaloneDate, type PublicationDateEvidence,
@@ -179,6 +180,141 @@ function jsonLdDates(script: string): string[] {
   });
 }
 
+function decodeBasicHtmlEntities(raw: string): string {
+  return raw
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(\d+);/g, (_m, dec: string) => {
+      const code = Number(dec);
+      return Number.isInteger(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+    });
+}
+
+function stripTagBlocksLinear(html: string, tagName: 'script' | 'style'): string {
+  const lower = html.toLowerCase();
+  const openPrefix = `<${tagName}`;
+  const closePrefix = `</${tagName}`;
+  const out: string[] = [];
+  let cursor = 0;
+
+  while (cursor < html.length) {
+    const start = lower.indexOf(openPrefix, cursor);
+    if (start === -1) {
+      out.push(html.slice(cursor));
+      break;
+    }
+    const nextChar = lower[start + openPrefix.length];
+    if (nextChar !== undefined && !/[\s>/]/.test(nextChar)) {
+      out.push(html.slice(cursor, start + openPrefix.length));
+      cursor = start + openPrefix.length;
+      continue;
+    }
+    out.push(html.slice(cursor, start));
+    const openEnd = lower.indexOf('>', start + openPrefix.length);
+    if (openEnd === -1) break;
+    if (lower[openEnd - 1] === '/') {
+      cursor = openEnd + 1;
+      continue;
+    }
+    const closeStart = lower.indexOf(closePrefix, openEnd + 1);
+    if (closeStart === -1) break;
+    const closeEnd = lower.indexOf('>', closeStart + closePrefix.length);
+    if (closeEnd === -1) break;
+    cursor = closeEnd + 1;
+  }
+
+  return out.join('');
+}
+
+function parseWeChatDetailPage(input: {
+  readonly finalUrl: string;
+  readonly body: string;
+  readonly siteTimezone?: string;
+}): ParsedDetailPage {
+  const dateEvidence: PublicationDateEvidence[] = [];
+  const createTimeMatch = /(?:\bvar\s+create_time\b|\bct\b)\s*[:=]\s*["']?(\d{10})["']?/.exec(input.body);
+  if (createTimeMatch) {
+    const epoch = Number(createTimeMatch[1]);
+    if (Number.isInteger(epoch) && epoch >= 1_262_304_000 && epoch <= 4_102_444_800) {
+      dateEvidence.push({ source: 'detail:embedded_json', value: new Date(epoch * 1000).toISOString() });
+    }
+  }
+  const msgTitleMatch = /\bvar\s+msg_title\s*=\s*["']([^"'\r\n]{1,300})["']/.exec(input.body);
+  const scriptMsgTitle = msgTitleMatch ? cleanLine(decodeBasicHtmlEntities(msgTitleMatch[1])) : '';
+
+  const strippedHtml = stripTagBlocksLinear(stripTagBlocksLinear(input.body, 'style'), 'script');
+  const $ = load(strippedHtml);
+
+  const pickHeading = (selector: string): string => {
+    const el = $(selector).first();
+    if (!el.length) return '';
+    const cloned = el.clone();
+    cloned.find('script, style, [hidden], [aria-hidden="true"]').remove();
+    return cleanLine(cloned.text());
+  };
+
+  const title = pickHeading('#activity-name')
+    || pickHeading('.rich_media_title')
+    || cleanLine($('meta[property="og:title" i]').attr('content') ?? '')
+    || scriptMsgTitle
+    || cleanLine($('title').text());
+
+  const publishTimeText = cleanLine($('#publish_time').first().text());
+  if (publishTimeText && parseDateStringToYmd(publishTimeText, input.siteTimezone ?? 'Asia/Shanghai')) {
+    dateEvidence.push({ source: 'detail:metadata', value: publishTimeText });
+  }
+
+  const root = $('#js_content').first().length ? $('#js_content').first() : $('.rich_media_content').first();
+  const attachmentUrls = new Set<string>();
+  let bodyText = '';
+
+  if (root.length > 0) {
+    const clone = root.clone();
+    // WeChat sets `visibility: hidden; opacity: 0;` on `#js_content` until client JS runs.
+    // Remove only the root wrapper's inline style while keeping hidden-child filtering below.
+    clone.removeAttr('style');
+    clone.find(`${nonContent}, #js_pc_qr_code, #js_like, #js_cmt_area, .qr_code_pc, .rich_media_tool, .reward_area, .like_area`).remove();
+    stripExcludedDescendants($, clone);
+
+    for (const element of clone.find('a[href]').toArray()) {
+      const link = $(element);
+      const href = link.attr('href');
+      if (!href || href.trim().startsWith('#')) continue;
+      try {
+        const url = normalizeScopedHttpUrl(href, input.finalUrl);
+        if (link.is('[download]') || attachmentPath.test(url.pathname) ||
+          url.searchParams.get('urltype') === 'news.DownloadAttachUrl') {
+          attachmentUrls.add(url.href);
+        }
+      } catch {
+        // Ignore invalid or non-HTTP(S) links.
+      }
+    }
+
+    clone.find('br').replaceWith('\n');
+    clone.find('p, div, section, li, h1, h2, h3, h4, tr, blockquote').after('\n');
+    bodyText = clone.text().split('\n').map(cleanLine).filter(Boolean).join('\n');
+  }
+
+  const eventDates = new Set<string>();
+  for (const match of bodyText.matchAll(EVENT_SCHEDULE_DATE_RE)) {
+    const parsedEventDate = parseDateStringToYmd(match[1], input.siteTimezone ?? 'Asia/Shanghai');
+    if (parsedEventDate) eventDates.add(parsedEventDate);
+  }
+
+  return {
+    title,
+    bodyText,
+    attachmentUrls: [...attachmentUrls],
+    dateEvidence,
+    ...(eventDates.size > 0 ? { eventDates: [...eventDates] } : {}),
+  };
+}
+
 export function parseDetailPage(input: {
   readonly finalUrl: string;
   readonly body: string;
@@ -200,6 +336,9 @@ export function parseDetailPage(input: {
           }
         : { title: '', bodyText: '', attachmentUrls: [], dateEvidence: [] };
     }
+  }
+  if (isWeChatArticleUrl(input.finalUrl)) {
+    return parseWeChatDetailPage(input);
   }
   const hasEmbeddedJsonScript = /<script\b[^>]*\btype\s*=\s*["']application\/(?:ld\+)?json["']/i.test(input.body);
   const $ = load(input.body);

@@ -61,6 +61,21 @@ export {
   type FetchTransport, type FetchTransportRequest, type FetchTransportResponse, type PageFetcher,
 } from './acquire/fetcher.ts';
 export {
+  isVerificationPage,
+  isWeChatArticleUrl,
+  isWeChatVerificationHtml,
+} from './acquire/verification-page.ts';
+export {
+  composeAuthSessionResolvers,
+  createWeChatAuthSessionResolver,
+  isAllowedWeChatAuthTarget,
+  sanitizeWeChatArticleUrl,
+  WECHAT_TRACKING_QUERY_PARAMS,
+  type WeChatAuthAuditEvent,
+  type WeChatAuthAuditOutcome,
+  type WeChatAuthSessionOptions,
+} from './acquire/wechat-auth.ts';
+export {
   createHostRateLimiter,
   type AcquisitionBudget,
   type HostRateLimit,

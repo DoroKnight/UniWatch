@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import type { AuthSessionResolver, FetchTransportResponse } from './acquire/fetcher.ts';
+import { createWeChatAuthSessionResolver, type WeChatAuthAuditEvent } from './acquire/wechat-auth.ts';
 import type { PageRenderer } from './parse/page-renderer.ts';
 
 const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
@@ -168,6 +170,107 @@ export function createElectronPageRenderer(deps: ElectronRendererDeps): PageRend
           }
         }
       }
+    },
+  };
+}
+
+export interface ElectronWeChatFetchResponseLike {
+  readonly status: number;
+  readonly headers: {
+    forEach(callback: (value: string, key: string) => void): void;
+  };
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+export interface ElectronWeChatSessionLike {
+  fetch(
+    url: string,
+    init: {
+      readonly method: 'GET';
+      readonly headers: Record<string, string>;
+      readonly redirect: 'manual';
+      readonly signal: AbortSignal;
+    },
+  ): Promise<ElectronWeChatFetchResponseLike>;
+  clearStorageData(): Promise<void>;
+}
+
+export interface ElectronWeChatAuthBridgeDeps {
+  readonly partition: string;
+  getSession(partition: string): Promise<ElectronWeChatSessionLike>;
+  readonly isAuthorized?: () => boolean;
+  readonly minIntervalMs?: number;
+  readonly maxRequestsPerWindow?: number;
+  readonly windowMs?: number;
+  readonly onAuditLog?: (event: WeChatAuthAuditEvent) => void;
+}
+
+export interface ElectronWeChatAuthBridge {
+  readonly resolver: AuthSessionResolver;
+  revoke(): Promise<void>;
+}
+
+const VALID_WX_PARTITION_RE = /^(?:persist:)?uniwatch-wx-[A-Za-z0-9._-]{1,64}$/;
+
+/**
+ * Wraps an isolated Electron session partition (`persist:uniwatch-wx-*` or `uniwatch-wx-*`) into a
+ * strictly scoped WeChat `AuthSessionResolver` with immediate revocation and storage clearing.
+ */
+export function createElectronWeChatAuthBridge(deps: ElectronWeChatAuthBridgeDeps): ElectronWeChatAuthBridge {
+  if (!VALID_WX_PARTITION_RE.test(deps.partition)) {
+    throw new Error(
+      `WeChat auth partition must start with "persist:uniwatch-wx-" or "uniwatch-wx-": ${deps.partition}`,
+    );
+  }
+
+  let revoked = false;
+  let sessionPromise: Promise<ElectronWeChatSessionLike> | undefined;
+
+  const resolveSession = (): Promise<ElectronWeChatSessionLike> => {
+    if (!sessionPromise) {
+      sessionPromise = deps.getSession(deps.partition);
+    }
+    return sessionPromise;
+  };
+
+  const resolver = createWeChatAuthSessionResolver({
+    cachePartition: deps.partition,
+    minIntervalMs: deps.minIntervalMs,
+    maxRequestsPerWindow: deps.maxRequestsPerWindow,
+    windowMs: deps.windowMs,
+    onAuditLog: deps.onAuditLog,
+    isSessionActive: () => !revoked && (deps.isAuthorized ? deps.isAuthorized() : true),
+    async fetchWithWeChatSession({ url, headers, signal }): Promise<FetchTransportResponse> {
+      const session = await resolveSession();
+      const response = await session.fetch(url.href, {
+        method: 'GET',
+        headers: { ...headers },
+        redirect: 'manual',
+        signal,
+      });
+      const outHeaders: Record<string, string> = {};
+      response.headers.forEach((value, key) => {
+        outHeaders[key.toLowerCase()] = value;
+      });
+      const payload = Buffer.from(await response.arrayBuffer());
+      return {
+        status: response.status,
+        headers: outHeaders,
+        body: (async function* () {
+          if (payload.byteLength > 0) {
+            yield payload;
+          }
+        })(),
+      };
+    },
+  });
+
+  return {
+    resolver,
+    async revoke(): Promise<void> {
+      revoked = true;
+      const session = await resolveSession();
+      await session.clearStorageData();
     },
   };
 }

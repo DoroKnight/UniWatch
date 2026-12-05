@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   bindElectronPowerMonitor,
   createElectronPageRenderer,
+  createElectronWeChatAuthBridge,
   type ElectronPowerMonitorLike,
 } from '@uni-watch/core/electron';
 
@@ -356,4 +357,74 @@ test('bindElectronPowerMonitor forwards suspend/resume and unbinds cleanly', () 
     expect(listeners.suspend).toHaveLength(0);
     expect(listeners.resume).toHaveLength(0);
   }
+});
+
+test('createElectronWeChatAuthBridge enforces isolated wx partition, strips Set-Cookie, and wipes storage on revoke', async () => {
+  expect(() =>
+    createElectronWeChatAuthBridge({
+      partition: 'default',
+      async getSession() {
+        throw new Error('should not be called');
+      },
+    }),
+  ).toThrow(/uniwatch-wx-/);
+
+  expect(() =>
+    createElectronWeChatAuthBridge({
+      partition: 'persist:campus-auth',
+      async getSession() {
+        throw new Error('should not be called');
+      },
+    }),
+  ).toThrow(/uniwatch-wx-/);
+
+  let cleared = 0;
+  const fetchedCalls: Array<{ url: string; method: string; redirect: string }> = [];
+  const bridge = createElectronWeChatAuthBridge({
+    partition: 'persist:uniwatch-wx-reader',
+    minIntervalMs: 0,
+    async getSession() {
+      return {
+        async fetch(url, init) {
+          fetchedCalls.push({ url, method: init.method, redirect: init.redirect });
+          return {
+            status: 200,
+            headers: new Headers({
+              'content-type': 'text/html; charset=utf-8',
+              'set-cookie': 'wap_sid2=hidden',
+            }),
+            async arrayBuffer() {
+              return Buffer.from('<div id="js_content"><p>wx</p></div>', 'utf8').buffer;
+            },
+          };
+        },
+        async clearStorageData() {
+          cleared += 1;
+        },
+      };
+    },
+  });
+
+  expect(bridge.resolver.cachePartition).toBe('persist:uniwatch-wx-reader');
+  const res = await bridge.resolver.fetchWithSession({
+    url: new URL('https://mp.weixin.qq.com/s/testArticle123?pass_ticket=leaked'),
+    headers: { cookie: 'bad=1', accept: 'text/html' },
+    signal: new AbortController().signal,
+  });
+
+  expect(fetchedCalls).toEqual([
+    { url: 'https://mp.weixin.qq.com/s/testArticle123', method: 'GET', redirect: 'manual' },
+  ]);
+  expect(res.headers['set-cookie']).toBeUndefined();
+
+  await bridge.revoke();
+  expect(cleared).toBe(1);
+
+  await expect(
+    bridge.resolver.fetchWithSession({
+      url: new URL('https://mp.weixin.qq.com/s/testArticle123'),
+      headers: {},
+      signal: new AbortController().signal,
+    }),
+  ).rejects.toMatchObject({ name: 'FetchError', code: 'auth_required' });
 });
