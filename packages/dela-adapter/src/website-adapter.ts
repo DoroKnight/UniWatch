@@ -1,8 +1,10 @@
 import {
+  composeAuthSessionResolvers,
   createTrackerEngine,
   findRelatedSubSites,
   sjtuJwcParser,
   type AcquisitionBudget,
+  type AuthSessionResolver,
   type DigestGenerationResult,
   type FetcherNetworkSeam,
   type HostRateLimit,
@@ -17,7 +19,7 @@ import {
 } from '@uni-watch/core';
 import { bindElectronPowerMonitor } from '@uni-watch/core/electron';
 import { createDelaCampusAuthResolver } from './campus-auth.ts';
-import { createElectronPageRenderer } from './electron-renderer.ts';
+import { createElectronPageRenderer, createElectronWeChatAuthBridge } from './electron-renderer.ts';
 import { createDelaLlmModelAdapter } from './llm-adapter.ts';
 import type {
   DelaCampusRequestFn,
@@ -27,6 +29,8 @@ import type {
   DelaWebsiteBoardCard,
   ElectronPowerMonitorLike,
   ElectronRendererDeps,
+  ElectronWeChatAuthBridge,
+  ElectronWeChatAuthBridgeDeps,
 } from './types.ts';
 
 export interface DelaWebsiteAdapterDeps {
@@ -47,6 +51,7 @@ export interface DelaWebsiteAdapterDeps {
     readonly loginError?: string;
     readonly cachePartition?: string;
   };
+  readonly wechatAuth?: ElectronWeChatAuthBridgeDeps | ElectronWeChatAuthBridge | AuthSessionResolver;
   readonly electronRenderer?: ElectronRendererDeps;
   readonly fetcher?: PageFetcher;
   readonly network?: FetcherNetworkSeam;
@@ -148,6 +153,27 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
         })
       : undefined;
 
+  const campusResolver = deps.campusAuth ? createDelaCampusAuthResolver(deps.campusAuth) : undefined;
+  let wechatBridge: ElectronWeChatAuthBridge | undefined;
+  let wechatResolver: AuthSessionResolver | undefined;
+  if (deps.wechatAuth) {
+    if ('resolver' in deps.wechatAuth) {
+      wechatBridge = deps.wechatAuth;
+      wechatResolver = deps.wechatAuth.resolver;
+    } else if ('partition' in deps.wechatAuth) {
+      wechatBridge = createElectronWeChatAuthBridge(deps.wechatAuth);
+      wechatResolver = wechatBridge.resolver;
+    } else {
+      wechatResolver = deps.wechatAuth;
+    }
+  }
+  const authResolvers = [campusResolver, wechatResolver].filter(
+    (resolver): resolver is AuthSessionResolver => resolver !== undefined,
+  );
+  const authSessionResolver = authResolvers.length > 1
+    ? composeAuthSessionResolvers(authResolvers)
+    : authResolvers[0];
+
   const engine = createTrackerEngine({
     dbPath: deps.dbPath,
     model: () => {
@@ -166,7 +192,7 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
       return staticDefaultModel;
     },
     fetcher: deps.fetcher,
-    authSessionResolver: deps.campusAuth ? createDelaCampusAuthResolver(deps.campusAuth) : undefined,
+    authSessionResolver,
     pageRenderer: deps.electronRenderer ? createElectronPageRenderer(deps.electronRenderer) : undefined,
     network: { allowFakeIpProxy: true, ...deps.network },
     budget: deps.budget,
@@ -254,6 +280,9 @@ export function createDelaWebsiteAdapter(deps: DelaWebsiteAdapterDeps) {
       engine.retryDigestGeneration(subscriptionId),
     grantExternalLlmConsent: (subscriptionId: string) => engine.grantExternalLlmConsent(subscriptionId),
     revokeExternalLlmConsent: (subscriptionId: string) => engine.revokeExternalLlmConsent(subscriptionId),
+    revokeWeChatAuth: async (): Promise<void> => {
+      await wechatBridge?.revoke();
+    },
     registerSiteParser: (parser: SiteParserPlugin) => engine.registerSiteParser(parser),
     getPollingStatus: () => engine.getPollingStatus(),
     configurePolling: (policy: PollingPolicy) => engine.configurePolling(policy),

@@ -4,10 +4,15 @@ import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import {
   bindElectronPowerMonitor,
+  composeAuthSessionResolvers,
   createDelaCampusAuthResolver,
   createDelaLlmModelAdapter,
   createDelaWebsiteAdapter,
   createElectronPageRenderer,
+  createElectronWeChatAuthBridge,
+  createWeChatAuthSessionResolver,
+  isAllowedWeChatAuthTarget,
+  sanitizeWeChatArticleUrl,
   type DelaLlmProviderView,
 } from '../src/index.ts';
 
@@ -795,6 +800,174 @@ test('createDelaWebsiteAdapter supports parseWorkerMode, dynamic resolveModel fa
     expect(refreshedCard?.digest?.modelId).toBe('local:qwen2.5:7b');
     expect(startedTriggers).toEqual(['initial', 'manual']);
     expect(completedStatuses).toEqual(['acquired', 'acquired']);
+  } finally {
+    await adapter.onAppBeforeQuit();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });
+  }
+});
+
+test('createDelaWebsiteAdapter composes campusAuth and isolated wechatAuth, enforces D4 consent, and revokes storage', async () => {
+  const { dir, dbPath } = tempDbPath();
+  const campusCalls: string[] = [];
+  const wxSessionCalls: string[] = [];
+  const publicTransportCalls: string[] = [];
+  let wxStorageCleared = 0;
+  let llmCalls = 0;
+  let capturedPrompt = '';
+
+  const wxArticleHtml = `<!doctype html><html><head><title></title></head><body>
+    <h1 id="activity-name">上交计算机学院学术讲座通知</h1>
+    <div id="js_content" style="visibility: hidden; opacity: 0;">
+      <p>讲座将于2026年12月4日在电信群楼3-200举行，请提前报名参加。</p>
+    </div>
+    <script>var uin = "secret_wx_uin"; var create_time = "${Math.floor(Date.parse('2026-12-03T06:00:00Z') / 1000)}";</script>
+  </body></html>`;
+
+  const pages: Record<string, string> = {
+    'https://intranet.sjtu.edu.cn/notices': `<!doctype html><html><body><ul>
+      <li><a href="https://intranet.sjtu.edu.cn/info/100">校内会议通知</a><time>2026-12-03</time></li>
+    </ul></body></html>`,
+    'https://intranet.sjtu.edu.cn/info/100': `<!doctype html><html><body><article><h1>校内会议通知</h1>
+      <p>发布时间：2026-12-03</p><p>请各系教师准时参会。</p></article></body></html>`,
+    'https://cs.sjtu.edu.cn/news.html': `<!doctype html><html><body><ul>
+      <li><a href="https://mp.weixin.qq.com/s/cs-seminar-2026?pass_ticket=leaked_pt&chksm=123">上交计算机学院学术讲座通知</a><time>2026-12-03</time></li>
+    </ul></body></html>`,
+  };
+
+  expect(typeof createWeChatAuthSessionResolver).toBe('function');
+  expect(typeof composeAuthSessionResolvers).toBe('function');
+  expect(typeof createElectronWeChatAuthBridge).toBe('function');
+  expect(isAllowedWeChatAuthTarget(new URL('https://mp.weixin.qq.com/s/cs-seminar-2026'))).toBe(true);
+  expect(sanitizeWeChatArticleUrl('https://mp.weixin.qq.com/s/cs-seminar-2026?pass_ticket=x&chksm=y'))
+    .toBe('https://mp.weixin.qq.com/s/cs-seminar-2026');
+
+  const adapter = createDelaWebsiteAdapter({
+    dbPath,
+    autoRefreshOnStart: false,
+    parseWorkerMode: 'inline',
+    defaultProvider: {
+      id: 'openai',
+      name: 'OpenAI',
+      baseUrl: 'https://api.openai.com/v1',
+      models: ['gpt-4o-mini'],
+      enabled: true,
+    },
+    defaultModelId: 'gpt-4o-mini',
+    defaultModelIsExternalCloud: true,
+    router: {
+      async complete(req) {
+        llmCalls += 1;
+        capturedPrompt = req.user;
+        const parsed = JSON.parse(req.user) as { items: Array<{ id: string }> };
+        return JSON.stringify({
+          items: parsed.items.map(({ id }) => ({
+            id,
+            decision: 'included',
+            summary: '12月4日在电信群楼3-200举行学术讲座，需提前报名。',
+            focus: false,
+          })),
+        });
+      },
+    },
+    campusAuth: {
+      allowedDomains: ['intranet.sjtu.edu.cn'],
+      async request(url) {
+        campusCalls.push(url);
+        const body = pages[url];
+        if (!body) throw new Error(`Missing campus page: ${url}`);
+        return body;
+      },
+    },
+    wechatAuth: {
+      partition: 'persist:uniwatch-wx-reader',
+      minIntervalMs: 0,
+      async getSession() {
+        return {
+          async fetch(url) {
+            wxSessionCalls.push(url);
+            return {
+              status: 200,
+              headers: new Headers({
+                'content-type': 'text/html; charset=utf-8',
+                'set-cookie': 'wap_sid2=super_secret',
+              }),
+              async arrayBuffer() {
+                return Buffer.from(wxArticleHtml, 'utf8').buffer;
+              },
+            };
+          },
+          async clearStorageData() {
+            wxStorageCleared += 1;
+          },
+        };
+      },
+    },
+    network: {
+      async resolveHost() { return [{ address: '93.184.216.34', family: 4 }]; },
+      async transport({ url }) {
+        publicTransportCalls.push(url.href);
+        const body = pages[url.href];
+        return body
+          ? { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' }, body: (async function* () { yield Buffer.from(body, 'utf8'); })() }
+          : { status: 404, headers: {} };
+      },
+    },
+    rateLimit: { maxConcurrencyPerHost: 2, minIntervalMsPerHost: 0 },
+  });
+
+  try {
+    // 1. Campus site hits only campusAuth and never touches WeChat session
+    const campusJob = await adapter.addSite({
+      entryUrl: 'https://intranet.sjtu.edu.cn/notices',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-12-03T08:00:00Z',
+    });
+    await adapter.whenIdle();
+    expect(campusCalls).toEqual([
+      'https://intranet.sjtu.edu.cn/notices',
+      'https://intranet.sjtu.edu.cn/info/100',
+    ]);
+    expect(wxSessionCalls).toEqual([]);
+    expect((await adapter.getSiteCard(campusJob.subscriptionId))?.consentRequired).toBe(true);
+
+    // 2. Public CS listing linking to WeChat routes only the WeChat article through wechatAuth with stripped params
+    const csJob = await adapter.addSite({
+      entryUrl: 'https://cs.sjtu.edu.cn/news.html',
+      siteTimezone: 'Asia/Shanghai',
+      scanAnchorUtc: '2026-12-03T08:00:00Z',
+    });
+    await adapter.whenIdle();
+
+    expect(publicTransportCalls).toEqual(['https://cs.sjtu.edu.cn/news.html']);
+    expect(wxSessionCalls).toEqual(['https://mp.weixin.qq.com/s/cs-seminar-2026']);
+    expect(campusCalls).toHaveLength(2);
+    expect(llmCalls).toBe(0);
+
+    const blockedCard = await adapter.getSiteCard(csJob.subscriptionId);
+    expect(blockedCard?.consentRequired).toBe(true);
+
+    // 3. Grant D4 consent -> zero-refetch retry summarizes full WeChat body without leaking script uin
+    await adapter.grantExternalLlmConsent(csJob.subscriptionId);
+    const retryRes = await adapter.retryModel(csJob.subscriptionId);
+    expect(retryRes.status).toBe('ready');
+    expect(llmCalls).toBe(1);
+    expect(wxSessionCalls).toHaveLength(1);
+    expect(capturedPrompt).toContain('电信群楼3-200');
+    expect(capturedPrompt).not.toContain('secret_wx_uin');
+
+    const readyCard = await adapter.getSiteCard(csJob.subscriptionId);
+    expect((readyCard?.digest?.brief as { confirmedCount?: number })?.confirmedCount).toBe(1);
+
+    // 4. Revoke WeChat auth clears storage and blocks subsequent WeChat refresh with authRequired
+    await adapter.revokeWeChatAuth();
+    expect(wxStorageCleared).toBe(1);
+
+    await adapter.refreshSite(csJob.subscriptionId, '2026-12-04T08:00:00Z');
+    await adapter.whenIdle();
+
+    expect(wxSessionCalls).toHaveLength(1);
+    const afterRevokeCard = await adapter.getSiteCard(csJob.subscriptionId);
+    expect(afterRevokeCard?.authRequired).toBe(true);
   } finally {
     await adapter.onAppBeforeQuit();
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 30 });

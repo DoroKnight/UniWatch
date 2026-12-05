@@ -77,9 +77,20 @@ export type DelaCampusRequestFn = (
 ) => Promise<string>;
 
 export type {
+  AuthSessionResolver,
+  WeChatAuthAuditEvent,
+  WeChatAuthAuditOutcome,
+  WeChatAuthSessionOptions,
+} from '@uni-watch/core';
+
+export type {
   ElectronPowerMonitorLike,
   ElectronRendererDeps,
   ElectronSessionLike,
   ElectronWebContentsLike,
+  ElectronWeChatAuthBridge,
+  ElectronWeChatAuthBridgeDeps,
+  ElectronWeChatFetchResponseLike,
+  ElectronWeChatSessionLike,
   ElectronWindowLike,
 } from '@uni-watch/core/electron';
