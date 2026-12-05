@@ -28,7 +28,8 @@
     "verify:dev-set": "pnpm test:fixtures && node --experimental-strip-types scripts/replay/src/verify-sites.ts --dev-set",
     "replay": "node --experimental-strip-types scripts/replay/src/cli.ts",
     "record": "node --experimental-strip-types scripts/replay/src/record.ts",
-    "holdout": "node --experimental-strip-types scripts/replay/src/verify-holdout.ts"
+    "holdout": "node --experimental-strip-types scripts/replay/src/verify-holdout.ts",
+    "wechat:blind": "node --experimental-strip-types scripts/replay/src/wechat-blind.ts"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
