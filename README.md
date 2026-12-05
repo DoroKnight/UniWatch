@@ -23,7 +23,7 @@ _One URL in. Verifiable, source-grounded campus updates out._
 ---
 
 > [!IMPORTANT]
-> **UniWatch (`v0.3.1`)** 是一个面向开发者的**无头高校官网追踪引擎（SDK + CLI + 宿主适配层）**，而非独立桌面 GUI 软件。
+> **UniWatch (`v0.4.0`)** 是一个面向开发者的**无头高校官网追踪引擎（SDK + CLI + 宿主适配层）**，而非独立桌面 GUI 软件。
 >
 > 框架采用**本地优先**架构：所有数据默认保存在本机 SQLite，零遥测上报；联网请求仅流向你订阅的官网域名与你指定的模型端点。完整数据边界见 [隐私说明](docs/PRIVACY.md) 与 [安全策略](SECURITY.md)。
 

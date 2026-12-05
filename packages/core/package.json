@@ -1,6 +1,6 @@
 {
   "name": "@uni-watch/core",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Core acquisition, generic/plugin parsing, SQLite WAL state machine, and trusted digest SDK for UniWatch.",
   "keywords": [
     "uni-watch",

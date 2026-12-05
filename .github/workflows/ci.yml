@@ -34,10 +34,10 @@ jobs:
       - run: pnpm test:integration
       - run: >-
           pnpm --filter @uni-watch/core exec node --input-type=module -e
-          "import { createTrackerEngine, normalizePollingPolicy, openTrackerDatabase } from '@uni-watch/core'; import { bindElectronPowerMonitor, createElectronPageRenderer } from '@uni-watch/core/electron'; if (typeof createTrackerEngine !== 'function' || typeof normalizePollingPolicy !== 'function' || typeof openTrackerDatabase !== 'function' || typeof createElectronPageRenderer !== 'function' || typeof bindElectronPowerMonitor !== 'function') process.exit(1)"
+          "import { composeAuthSessionResolvers, createTrackerEngine, createWeChatAuthSessionResolver, normalizePollingPolicy, openTrackerDatabase } from '@uni-watch/core'; import { bindElectronPowerMonitor, createElectronPageRenderer, createElectronWeChatAuthBridge } from '@uni-watch/core/electron'; if (typeof createTrackerEngine !== 'function' || typeof normalizePollingPolicy !== 'function' || typeof openTrackerDatabase !== 'function' || typeof createWeChatAuthSessionResolver !== 'function' || typeof composeAuthSessionResolvers !== 'function' || typeof createElectronPageRenderer !== 'function' || typeof bindElectronPowerMonitor !== 'function' || typeof createElectronWeChatAuthBridge !== 'function') process.exit(1)"
       - run: >-
           pnpm --filter @uni-watch/core exec node -e
-          "const core = require('@uni-watch/core'); const electron = require('@uni-watch/core/electron'); if (typeof core.createTrackerEngine !== 'function' || typeof core.normalizePollingPolicy !== 'function' || typeof electron.createElectronPageRenderer !== 'function' || typeof electron.bindElectronPowerMonitor !== 'function') process.exit(1)"
+          "const core = require('@uni-watch/core'); const electron = require('@uni-watch/core/electron'); if (typeof core.createTrackerEngine !== 'function' || typeof core.normalizePollingPolicy !== 'function' || typeof core.createWeChatAuthSessionResolver !== 'function' || typeof core.composeAuthSessionResolvers !== 'function' || typeof electron.createElectronPageRenderer !== 'function' || typeof electron.bindElectronPowerMonitor !== 'function' || typeof electron.createElectronWeChatAuthBridge !== 'function') process.exit(1)"
       - run: pnpm --filter @uni-watch/core pack --dry-run
       - run: >-
           pnpm --filter @uni-watch/dela-adapter exec node --input-type=module -e

@@ -2,6 +2,18 @@
 
 本文件记录 **UniWatch** 的重要版本变更，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.4.0] - 2026-12-05
+
+### 新增
+
+- **`@uni-watch/core`**：
+  - 新增微信公众号文章（`mp.weixin.qq.com/s...`）正文采集与解析支持：针对 `mp.weixin.qq.com/s` 详情页在未显式指定更小上限时放宽至 6 MiB（其余站内与外域页面维持 2 MiB 默认上限），线性 $O(N)$ 预剥离 `<style>` 与 `<script>` 块并抽取 `#js_content` 正文（仅移除根容器 `visibility: hidden` 样式，保留内部隐藏子节点、二维码及互动区过滤）、脚本 `create_time`/`ct` 发布时间，以及跳转与 HTTP 200 内联风控页检测（导出 `isVerificationPage`、`isWeChatArticleUrl`、`isWeChatVerificationHtml`）。
+  - 新增严格防泄露微信授权阅读会话模块（`createWeChatAuthSessionResolver`、`composeAuthSessionResolvers`、`isAllowedWeChatAuthTarget`、`sanitizeWeChatArticleUrl`、`WECHAT_TRACKING_QUERY_PARAMS`）：仅放行 `https://mp.weixin.qq.com/s` 只读文章端点、自动剥离 `pass_ticket`/`uin`/`key`/`chksm`/`poc_token`/`scene` 等会话追踪参数与请求/响应凭据头、强制单并发限流与滑动窗口配额，并纳入 `authenticated` 缓存分区与 D4 外部云端模型 `consent_required` 外发门禁。
+- **`@uni-watch/core/electron`**：
+  - 新增 `createElectronWeChatAuthBridge`，强制校验隔离分区前缀（`persist:uniwatch-wx-*` 或 `uniwatch-wx-*`），仅允许 `GET` 与 `redirect: 'manual'`，剥离响应 `Set-Cookie`，并支持 `revoke()` 一键清空隔离存储并立即阻断后续请求。
+- **压测与多校盲测**：
+  - 新增 `wechat-stress.test.ts`（10 站点并发 80 篇 3.85 MiB 微信文章压测）与 `wechat-auth.test.ts` 安全隔离测试，并新增多校微信盲测工具链 `scripts/replay/src/wechat-blind.ts`（`pnpm wechat:blind`），在 10 个真实高校站点、49 篇真实微信文章上验证正文/标题/日期/风控召回率均达 100% 且零泄露。
+
 ## [0.3.1] - 2026-12-03
 
 ### 修复与优化
